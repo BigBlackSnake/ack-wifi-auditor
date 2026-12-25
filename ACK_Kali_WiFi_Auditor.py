@@ -1745,16 +1745,12 @@ def attack_wifite():
     print(f"\n  启动 wifite2（{minutes} 分钟）...")
     print("  按 Ctrl+C 提前停止。\n")
 
+    # wifite2 需要 tty 来执行 `stty size`，SSH 非交互终端会报错，
+    # 用 `script` 命令分配一个伪终端解决。
     wifite_cmd = (
-        f"timeout {minutes * 60} wifite "
-        f"-i {mon} "
-        f"-dict {wordlist} "
-        f"-kill "
-        f"-mac "
-        f"-wait 5 "
-        f"-pow 0 "
-        f"-nodes 5 "
-        f"-all 2>&1"
+        f"timeout {minutes * 60} script -qec "
+        f"\"wifite -i {mon} --dict {wordlist} --kill -mac -p 90\" /dev/null "
+        f"2>&1"
     )
 
     try:
