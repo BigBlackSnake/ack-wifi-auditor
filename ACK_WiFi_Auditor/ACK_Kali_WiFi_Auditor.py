@@ -1142,9 +1142,14 @@ def scan_wifi(duration=25, band="abg", auto_recover=True, merge=True):
 
     print("  扫描完成。")
 
-    _, csv_text, _ = execute_remote(f"cat {prefix}-01.csv")
+    # 修复：airodump-ng 每 5 秒写一次 CSV，文件名为 scan-01.csv, scan-02.csv...
+    # 被 SIGINT 终止时最后一个文件可能不完整，所以读所有 CSV 文件合并解析
+    _, all_csv, _ = execute_remote(f"cat {prefix}-*.csv 2>/dev/null", timeout=15)
+    # 也读单独的 01.csv 作为兜底
+    _, csv_01, _ = execute_remote(f"cat {prefix}-01.csv 2>/dev/null", timeout=10)
+    csv_text = all_csv or csv_01 or ""
 
-    fresh = parse_airodump_csv(csv_text or "")
+    fresh = parse_airodump_csv(csv_text)
 
     for item in fresh:
         item["clients"] = str(count_clients(csv_text or "", item["bssid"]))
