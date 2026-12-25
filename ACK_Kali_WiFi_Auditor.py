@@ -339,54 +339,51 @@ def discover_kali_host():
     print(f"  检测到 VMware 网段：{subnet}.x")
     print("  正在自动扫描该网段内的 Kali（22 端口）...")
 
-    # 先找出开着 22 端口的地址（快速）
-    open_ips = []
+    # 一步到位：扫到 22 端口的同时直接试 kali/kali 登录
+    found = []
 
     def probe(ip):
+        import socket as _sock
         try:
-            sock = socket.create_connection((ip, 22), timeout=0.6)
+            sock = _sock.create_connection((ip, 22), timeout=0.8)
             sock.close()
-            return ip
         except OSError:
             return None
 
-    candidates = [f"{subnet}.{i}" for i in range(1, 255)]
-
-    with ThreadPoolExecutor(max_workers=64) as pool:
-        for result in pool.map(probe, candidates):
-            if result:
-                open_ips.append(result)
-
-    if not open_ips:
-        print("  该网段没有发现开着 22 端口的主机。")
-        return None
-
-    print(f"  发现 {len(open_ips)} 台主机开着 SSH，正在识别 Kali...")
-
-    # 再用 kali/kali 实测登录，确认是 Kali 且密码对
-    for ip in open_ips:
+        # 端口开着，立刻试登录
         try:
             test = paramiko.SSHClient()
             test.set_missing_host_key_policy(paramiko.AutoAddPolicy())
             test.connect(
                 hostname=ip, port=22,
                 username=KALI_USER, password=KALI_PASSWORD,
-                timeout=4, banner_timeout=4, auth_timeout=4,
+                timeout=8, banner_timeout=8, auth_timeout=8,
                 look_for_keys=False, allow_agent=False
             )
-            _stdout, _stderr, _code = test.exec_command("whoami")
+            _stdin, _stdout, _stderr = test.exec_command("whoami", timeout=5)
             user = _stdout.read().decode().strip()
             test.close()
 
             if user == KALI_USER:
-                print(f"  已识别 Kali：{ip}（用户 {user}）")
                 return ip
-
         except Exception:
-            continue
+            return None
 
-    print("  开着 22 端口的主机中，没有用 kali/kali 登录成功的。")
-    return None
+        return None
+
+    candidates = [f"{subnet}.{i}" for i in range(1, 255)]
+
+    with ThreadPoolExecutor(max_workers=32) as pool:
+        for result in pool.map(probe, candidates):
+            if result and result not in found:
+                found.append(result)
+
+    if not found:
+        print("  该网段没有用 kali/kali 登录成功的主机。")
+        return None
+
+    print(f"  已识别 Kali：{found[0]}")
+    return found[0]
 
 
 def connect_kali():
