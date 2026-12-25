@@ -7,18 +7,17 @@ import webview
 import sys
 import os
 import threading
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ACK_Kali_WiFi_Auditor as core
 
 window = None
-# 任务状态：{"running": bool, "done": bool, "ok": bool, "message": str, "progress": str}
+state_lock = threading.Lock()
+
 task_state = {
     "connect": {"running": False, "done": False, "ok": False, "message": "", "progress": ""},
     "scan":    {"running": False, "done": False, "ok": False, "message": "", "rows": "", "progress": ""},
 }
-state_lock = threading.Lock()
 
 
 def set_state(key, **kw):
@@ -32,18 +31,14 @@ def get_state(key):
 
 
 class Api:
-    """暴露给前端 JS 的 API"""
-
-    # ---- 窗口控制 ----
     def minimize(self):
         if window: window.minimize()
 
     def close(self):
         if window: window.destroy()
 
-    # ---- 连接 Kali ----
+    # ---- 连接 ----
     def connect_kali_auto(self):
-        """后台线程：自动探测 + 连接"""
         if task_state["connect"]["running"]:
             return "already"
         set_state("connect", running=True, done=False, ok=False, message="", progress="正在启动探测线程...")
@@ -65,21 +60,17 @@ class Api:
                 ok, info = core.gui_connect(host)
                 if ok:
                     set_state("connect", running=False, done=True, ok=True,
-                              message=f"[成功] 已连接 {host}\n{info}",
-                              progress="连接成功")
+                              message=f"[成功] 已连接 {host}\n{info}", progress="连接成功")
                 else:
                     set_state("connect", running=False, done=True, ok=False,
-                              message=f"SSH 登录失败（{host}）：{info}",
-                              progress="登录失败")
+                              message=f"SSH 登录失败（{host}）：{info}", progress="登录失败")
             except Exception as e:
-                set_state("connect", running=False, done=True, ok=False,
-                          message=f"异常：{e}", progress="出错")
+                set_state("connect", running=False, done=True, ok=False, message=f"异常：{e}", progress="出错")
 
         threading.Thread(target=worker, daemon=True).start()
         return "started"
 
     def connect_kali_manual(self, ip):
-        """手动输入 IP 连接"""
         if task_state["connect"]["running"]:
             return "already"
         ip = (ip or "").strip()
@@ -97,14 +88,12 @@ class Api:
                     set_state("connect", running=False, done=True, ok=False,
                               message=f"连接失败：{ip}\n{info}", progress="连接失败")
             except Exception as e:
-                set_state("connect", running=False, done=True, ok=False,
-                          message=f"异常：{e}", progress="出错")
+                set_state("connect", running=False, done=True, ok=False, message=f"异常：{e}", progress="出错")
 
         threading.Thread(target=worker, daemon=True).start()
         return "started"
 
     def get_connect_state(self):
-        """前端轮询"""
         s = get_state("connect")
         s["connected"] = core.ssh_connected
         return s
@@ -114,18 +103,20 @@ class Api:
         set_state("connect", running=False, done=False, ok=False, message="已断开", progress="")
         return "ok"
 
-    # ---- 扫描 Wi-Fi ----
-    def scan_wifi(self):
+    # ---- 扫描 ----
+    def scan_wifi(self, mode="standard"):
         if task_state["scan"]["running"]:
             return "already"
         if not core.ssh_connected:
             return "not_connected"
-        set_state("scan", running=True, done=False, ok=False, message="", rows="", progress="准备中...")
+        mode_name = {"quick": "快速(25秒)", "standard": "标准(45秒)",
+                     "deep": "深度(分频段两轮)", "active": "主动(iw scan)"}.get(mode, mode)
+        set_state("scan", running=True, done=False, ok=False, message="", rows="",
+                  progress=f"{mode_name}：切换 USB 网卡 + 开启监听...")
 
         def worker():
             try:
-                set_state("scan", progress="切换 USB 网卡 + 开启监听模式...")
-                nets = core.quick_scan_gui()
+                nets = core.gui_scan(mode)
                 rows = ""
                 for n in nets:
                     rows += (
@@ -147,6 +138,13 @@ class Api:
     def get_scan_state(self):
         return get_state("scan")
 
+    def clear_scan(self):
+        try:
+            core.gui_clear_scan()
+            return "ok"
+        except Exception as e:
+            return str(e)
+
 
 def main():
     global window
@@ -155,11 +153,10 @@ def main():
         "ACK WiFi Auditor",
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui", "index.html"),
         js_api=api,
-        width=960,
-        height=640,
-        min_size=(860, 560),
-        frameless=True,
-        easy_drag=False,
+        width=1000,
+        height=680,
+        min_size=(900, 600),
+        frameless=False,   # 用系统标题栏，避免 frameless 拖拽 bug
     )
     webview.start(debug=False)
 

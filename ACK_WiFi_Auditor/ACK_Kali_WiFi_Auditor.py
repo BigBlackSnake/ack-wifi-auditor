@@ -2932,3 +2932,54 @@ def quick_scan_gui():
 
     scan_wifi(45)
     return wifi_networks
+
+
+def gui_scan(mode="standard"):
+    """GUI 专用多模式扫描。mode: quick/standard/deep/active。
+    返回网络列表。不弹 input。"""
+    global wifi_networks
+
+    if not ssh_connected:
+        return []
+    if not ensure_adapter_and_monitor():
+        return []
+
+    if mode == "quick":
+        scan_wifi(25, band="abg")
+    elif mode == "standard":
+        scan_wifi(45, band="abg")
+    elif mode == "deep":
+        # 分频段两轮，合并结果
+        scan_wifi(30, band="bg")
+        scan_wifi(40, band="a")
+    elif mode == "active":
+        # 主动扫描（iw dev scan），需临时退出监听
+        _gui_active_scan()
+
+    return wifi_networks
+
+
+def _gui_active_scan():
+    """主动扫描：临时退出监听 -> iw dev scan -> 恢复监听。"""
+    global monitor_interface
+
+    # 退出监听
+    if monitor_interface:
+        execute_remote(f"sudo -S airmon-ng stop {monitor_interface} 2>/dev/null", True, timeout=15)
+        monitor_interface = None
+
+    # 用物理网卡主动扫
+    execute_remote(
+        "sudo -S iw dev wlan0 scan 2>/dev/null | grep -E 'SSID|signal|channel' "
+        "| head -100", True, timeout=20)
+
+    # 重新开监听
+    ensure_adapter_and_monitor()
+
+
+def gui_clear_scan():
+    """清空已合并的扫描记录。"""
+    global wifi_networks
+    wifi_networks = []
+    execute_remote(f"rm -f {WORK_DIR}/scan-*.csv {WORK_DIR}/scan-*.cap", True, timeout=10)
+    return True
