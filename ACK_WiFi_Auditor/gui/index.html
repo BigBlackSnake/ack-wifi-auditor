@@ -192,7 +192,9 @@ tr:hover td { background: var(--bg); }
             </div>
         </div>
         <div class="card">
-            <h3>附近 Wi-Fi <span id="scan-count" style="font-weight:400;color:var(--text-3);font-size:11px"></span></h3>
+            <h3>附近 Wi-Fi <span id="scan-count" style="font-weight:400;color:var(--text-3);font-size:11px"></span>
+                <button class="btn btn-secondary" style="float:right;padding:4px 12px;font-size:11px" onclick="exportScan(this)">⬇ 导出 CSV</button>
+            </h3>
             <table>
                 <thead><tr><th>SSID</th><th>频段</th><th>信道</th><th>信号</th><th>加密</th></tr></thead>
                 <tbody id="wifi-list"><tr><td colspan="5" style="color:var(--text-3)">点击上方扫描按钮</td></tr></tbody>
@@ -218,13 +220,18 @@ tr:hover td { background: var(--bg); }
                 <div class="progress-bar"></div>
             </div>
             <div class="log" id="wifite-log"></div>
+            <div class="row" style="margin-top:10px">
+                <button class="btn btn-secondary" style="padding:4px 12px;font-size:11px" onclick="exportWifite(this)">⬇ 导出破解结果 JSON</button>
+            </div>
         </div>
     </div>
 
     <!-- 捕获页 -->
     <div id="page-capture" class="page" style="display:none">
         <div class="card">
-            <h3>捕获结果 <span style="font-weight:400;color:var(--text-3);font-size:11px">（Evil Twin 钓鱼捕获的凭证）</span></h3>
+            <h3>捕获结果 <span style="font-weight:400;color:var(--text-3);font-size:11px">（Evil Twin 钓鱼捕获的凭证）</span>
+                <button class="btn btn-secondary" style="float:right;padding:4px 12px;font-size:11px" onclick="exportCapture(this)">⬇ 导出 CSV</button>
+            </h3>
             <table>
                 <thead><tr><th>时间</th><th>客户端 IP</th><th>密码</th></tr></thead>
                 <tbody id="capture-list"><tr><td colspan="3" style="color:var(--text-3)">暂无捕获</td></tr></tbody>
@@ -382,6 +389,39 @@ function pollWifite() {
 function stopWifite() {
     window.pywebview.api.stop_wifite();
     $('wifite-progress-text').textContent = '正在停止并保存已采集数据...';
+}
+
+// ---- 导出（加载状态 + 结果反馈） ----
+function exportFeedback(btn, result) {
+    const orig = btn.textContent;
+    if (result === "no_data") { alert("没有可导出的数据"); return; }
+    if (result === "cancelled") { btn.textContent = orig; return; }
+    if (result === "not_connected") { alert("请先连接 Kali"); return; }
+    if (result.startsWith("ok:")) {
+        const parts = result.split(":");
+        const path = parts[1];
+        const count = parts[2] ? `（${parts[2]} 条）` : "";
+        btn.textContent = "✓ 已导出";
+        setTimeout(() => btn.textContent = orig, 2500);
+        alert(`导出成功${count}\n${path}`);
+        return;
+    }
+    if (result.startsWith("error:")) {
+        btn.textContent = orig;
+        alert("导出失败：" + result.slice(6));
+    }
+}
+function exportScan(btn) {
+    btn.textContent = "导出中...";
+    window.pywebview.api.export_scan_csv().then(r => exportFeedback(btn, r));
+}
+function exportCapture(btn) {
+    btn.textContent = "导出中...";
+    window.pywebview.api.export_capture_csv().then(r => exportFeedback(btn, r));
+}
+function exportWifite(btn) {
+    btn.textContent = "导出中...";
+    window.pywebview.api.export_wifite_json().then(r => exportFeedback(btn, r));
 }
 </script>
 </body>

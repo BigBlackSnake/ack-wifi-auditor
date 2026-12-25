@@ -207,6 +207,97 @@ class Api:
     def get_wifite_state(self):
         return get_state("wifite")
 
+    # ---- 导出（原生保存对话框） ----
+    def _save_dialog(self, title, default_name, file_types):
+        """弹原生保存对话框，返回用户选的路径，取消返回 None。"""
+        if not window:
+            return None
+        result = window.create_file_dialog(
+            webview.SAVE_DIALOG,
+            save_filename=default_name,
+            file_types=file_types,
+        )
+        # pywebview 返回 list 或 str
+        if isinstance(result, list):
+            return result[0] if result else None
+        return result
+
+    def export_scan_csv(self):
+        """导出扫描结果为 CSV。"""
+        import csv, io
+        nets = core.wifi_networks
+        if not nets:
+            return "no_data"
+        path = self._save_dialog(
+            "导出扫描结果", "wifi_scan.csv",
+            [("CSV 文件", "*.csv"), ("所有文件", "*.*")])
+        if not path:
+            return "cancelled"
+        try:
+            buf = io.StringIO()
+            w = csv.writer(buf)
+            w.writerow(["SSID", "BSSID", "频段", "信道", "信号", "加密", "客户端数"])
+            for n in nets:
+                w.writerow([n.get("ssid",""), n.get("bssid",""), n.get("band",""),
+                            n.get("channel",""), n.get("signal",""),
+                            n.get("security",""), n.get("clients","0")])
+            with open(path, "w", encoding="utf-8-sig", newline="") as f:
+                f.write(buf.getvalue())
+            return f"ok:{path}:{len(nets)}"
+        except Exception as e:
+            return f"error:{e}"
+
+    def export_capture_csv(self):
+        """导出 Evil Twin 捕获凭证为 CSV（从 Kali 拉取）。"""
+        import csv, io
+        if not core.ssh_connected:
+            return "not_connected"
+        _, text, _ = core.execute_remote(f"cat {core.WORK_DIR}/evil/creds.txt 2>/dev/null", timeout=10)
+        rows = []
+        for line in (text or "").splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 2:
+                rows.append(parts)
+        if not rows:
+            return "no_data"
+        path = self._save_dialog(
+            "导出捕获凭证", "evil_twin_creds.csv",
+            [("CSV 文件", "*.csv"), ("所有文件", "*.*")])
+        if not path:
+            return "cancelled"
+        try:
+            buf = io.StringIO()
+            w = csv.writer(buf)
+            w.writerow(["时间", "客户端IP", "密码"])
+            for r in rows:
+                w.writerow(r)
+            with open(path, "w", encoding="utf-8-sig", newline="") as f:
+                f.write(buf.getvalue())
+            return f"ok:{path}:{len(rows)}"
+        except Exception as e:
+            return f"error:{e}"
+
+    def export_wifite_json(self):
+        """导出 wifite 破解结果为结构化 JSON。"""
+        import json
+        if not core.ssh_connected:
+            return "not_connected"
+        _, text, _ = core.execute_remote(
+            "cat /root/.wifite/cracked.json 2>/dev/null", timeout=10)
+        if not text or "No such file" in text:
+            return "no_data"
+        path = self._save_dialog(
+            "导出破解结果", "wifite_cracked.json",
+            [("JSON 文件", "*.json"), ("所有文件", "*.*")])
+        if not path:
+            return "cancelled"
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            return f"ok:{path}"
+        except Exception as e:
+            return f"error:{e}"
+
 
 def main():
     global window
