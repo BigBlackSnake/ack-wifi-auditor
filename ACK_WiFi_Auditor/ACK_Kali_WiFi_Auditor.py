@@ -2878,6 +2878,48 @@ if __name__ == "__main__":
 # GUI 专用接口（供 pywebview 前端调用）
 # =====================================================
 
+def gui_connect(host):
+    """GUI 专用：不弹 input，直接用给定 host 连接。返回 (ok, message)。"""
+    global ssh_client, ssh_connected, sudo_password
+
+    import paramiko as _p
+    client = _p.SSHClient()
+    client.set_missing_host_key_policy(_p.AutoAddPolicy())
+
+    try:
+        client.connect(
+            hostname=host,
+            port=KALI_PORT,
+            username=KALI_USER,
+            password=KALI_PASSWORD,
+            timeout=10,
+            banner_timeout=10,
+            auth_timeout=10,
+            look_for_keys=False,
+            allow_agent=False,
+            compress=True,
+        )
+        transport = client.get_transport()
+        if transport is None or not transport.is_active():
+            return False, "SSH Transport 未正常启动。"
+
+        ssh_client = client
+        ssh_connected = True
+        sudo_password = KALI_PASSWORD
+        ssh_config["host"] = host
+        ssh_config["port"] = KALI_PORT
+        ssh_config["username"] = KALI_USER
+
+        _, output, _ = execute_remote("hostname; whoami; uname -r")
+        execute_remote(f"mkdir -p {WORK_DIR}/logs {WORK_DIR}/hs "
+                       f"{WORK_DIR}/pmkid {WORK_DIR}/evil")
+        return True, output.strip()
+
+    except Exception as e:
+        ssh_connected = False
+        return False, str(e)
+
+
 def quick_scan_gui():
     """GUI 版扫描：自动用标准监听模式，返回网络列表（不弹 input）。"""
     global wifi_networks

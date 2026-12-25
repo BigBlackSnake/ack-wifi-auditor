@@ -62,15 +62,14 @@ class Api:
                               progress="探测完成")
                     return
                 set_state("connect", progress=f"发现 Kali：{host}，正在 SSH 登录...")
-                core.ssh_config["host"] = host
-                ok = core.connect_kali()
-                if ok and core.ssh_connected:
+                ok, info = core.gui_connect(host)
+                if ok:
                     set_state("connect", running=False, done=True, ok=True,
-                              message=f"[成功] 已连接 {host}\n{buf.getvalue()}",
+                              message=f"[成功] 已连接 {host}\n{info}",
                               progress="连接成功")
                 else:
                     set_state("connect", running=False, done=True, ok=False,
-                              message=f"SSH 登录失败（{host}）。\n请确认 Kali 已开机且 sshd 运行。",
+                              message=f"SSH 登录失败（{host}）：{info}",
                               progress="登录失败")
             except Exception as e:
                 set_state("connect", running=False, done=True, ok=False,
@@ -90,14 +89,13 @@ class Api:
 
         def worker():
             try:
-                core.ssh_config["host"] = ip
-                ok = core.connect_kali()
-                if ok and core.ssh_connected:
+                ok, info = core.gui_connect(ip)
+                if ok:
                     set_state("connect", running=False, done=True, ok=True,
-                              message=f"[成功] 已连接 {ip}", progress="连接成功")
+                              message=f"[成功] 已连接 {ip}\n{info}", progress="连接成功")
                 else:
                     set_state("connect", running=False, done=True, ok=False,
-                              message=f"连接失败：{ip} 不可达或认证失败。", progress="连接失败")
+                              message=f"连接失败：{ip}\n{info}", progress="连接失败")
             except Exception as e:
                 set_state("connect", running=False, done=True, ok=False,
                           message=f"异常：{e}", progress="出错")
