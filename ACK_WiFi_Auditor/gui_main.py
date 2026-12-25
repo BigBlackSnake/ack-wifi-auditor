@@ -8,6 +8,15 @@ import sys
 import os
 import threading
 
+# === 关键：windowed 打包后无控制台，core 模块大量 print() 会崩 ===
+# 把 stdout/stderr 重定向到空设备，防止 print 抛 AttributeError
+import io
+_devnull = io.StringIO()
+if sys.stdout is None:
+    sys.stdout = _devnull
+if sys.stderr is None:
+    sys.stderr = _devnull
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ACK_Kali_WiFi_Auditor as core
 
@@ -303,11 +312,12 @@ def main():
     global window
     api = Api()
 
-    # 计算屏幕居中的 geometry
+    # 用 Windows API 取真实屏幕分辨率（比 webview.screens 可靠）
     try:
-        import webview
-        screens = webview.screens
-        sw, sh = screens[0].width, screens[0].height if screens else (1920, 1080)
+        import ctypes
+        user32 = ctypes.windll.user32
+        sw = user32.GetSystemMetrics(0)  # SM_CXSCREEN
+        sh = user32.GetSystemMetrics(1)  # SM_CYSCREEN
     except Exception:
         sw, sh = 1920, 1080
     w, h = 1000, 680
@@ -318,7 +328,7 @@ def main():
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui", "index.html"),
         js_api=api,
         width=w, height=h,
-        x=x, y=y,   # 居中
+        x=x, y=y,   # 绝对居中
         min_size=(900, 600),
         frameless=False,
     )
