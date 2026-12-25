@@ -2872,4 +2872,21 @@ if __name__ == "__main__":
     except Exception as exc:
         print("\n程序发生异常：", exc)
         disconnect_kali()
-        input("\n按 Enter 退出...")
+
+
+# =====================================================
+# GUI 专用接口（供 pywebview 前端调用）
+# =====================================================
+
+def quick_scan_gui():
+    """GUI 版扫描：自动用标准监听模式，返回网络列表（不弹 input）。"""
+    global wifi_networks
+
+    if not ssh_connected:
+        return []
+
+    if not ensure_adapter_and_monitor():
+        return []
+
+    scan_wifi(45)
+    return wifi_networks

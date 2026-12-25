@@ -24,7 +24,7 @@ body {
     flex-direction: column;
     overflow: hidden;
 }
-/* 自定义标题栏 */
+/* 自定义标题栏（可拖拽移动窗口） */
 .titlebar {
     height: 44px;
     background: var(--panel);
@@ -34,102 +34,98 @@ body {
     padding: 0 16px;
     -webkit-app-region: drag;
     user-select: none;
+    flex-shrink: 0;
 }
-.titlebar .dot {
-    width: 10px; height: 10px;
-    border-radius: 50%;
-    margin-right: 6px;
-}
-.titlebar .title { font-size: 13px; font-weight: 600; color: var(--text); }
+.titlebar .dot { width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: var(--brand); }
+.titlebar .title { font-size: 13px; font-weight: 600; }
 .titlebar .spacer { flex: 1; }
 .titlebar button {
     -webkit-app-region: no-drag;
     width: 46px; height: 44px;
     border: none; background: transparent;
-    font-size: 14px; color: var(--text-2);
-    cursor: pointer;
+    font-size: 14px; color: var(--text-2); cursor: pointer;
 }
-.titlebar button:hover { background: var(--bg); color: var(--text); }
+.titlebar button:hover { background: var(--bg); }
 .titlebar button.close:hover { background: var(--red); color: #fff; }
 /* 主体 */
 .body { display: flex; flex: 1; overflow: hidden; }
-/* 侧边栏 */
 .sidebar {
-    width: 230px;
-    background: var(--panel);
+    width: 230px; background: var(--panel);
     border-right: 1px solid var(--border);
     padding: 16px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    display: flex; flex-direction: column; gap: 4px;
+    flex-shrink: 0;
 }
 .nav-item {
-    padding: 10px 14px;
-    border-radius: 8px;
-    cursor: pointer;
-    color: var(--text-2);
-    font-size: 14px;
+    padding: 10px 14px; border-radius: 8px;
+    cursor: pointer; color: var(--text-2); font-size: 14px;
     transition: all .15s;
 }
 .nav-item:hover { background: var(--bg); color: var(--text); }
 .nav-item.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
-/* 主区域 */
 .main { flex: 1; padding: 28px 32px; overflow-y: auto; }
 .header { margin-bottom: 24px; }
 .header h2 { font-size: 20px; font-weight: 700; }
 .header p { color: var(--text-2); font-size: 13px; margin-top: 4px; }
-/* 卡片 */
 .card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 16px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; margin-bottom: 16px;
 }
 .card h3 { font-size: 14px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-/* 状态点 */
 .status { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
 .status.on { background: var(--green); }
-/* 按钮 */
 .btn {
-    background: var(--brand);
-    color: #fff;
-    border: none;
-    padding: 9px 18px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 600;
-    transition: opacity .15s;
-    margin-right: 8px;
+    background: var(--brand); color: #fff; border: none;
+    padding: 9px 18px; border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-weight: 600; margin-right: 8px;
 }
 .btn:hover { opacity: .85; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
 .btn-secondary:hover { background: var(--border); opacity: 1; }
-/* 日志 */
-.log {
-    background: var(--bg);
-    border-radius: 8px;
-    padding: 14px;
-    font-family: 'Consolas', monospace;
-    font-size: 12px;
-    max-height: 280px;
-    overflow-y: auto;
-    color: var(--text-2);
-    white-space: pre-wrap;
-    margin-top: 14px;
+/* 输入框 */
+.input {
+    padding: 9px 12px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 13px; width: 220px;
+    outline: none; font-family: inherit;
 }
-/* 表格 */
+.input:focus { border-color: var(--brand); }
+/* 进度条 */
+.progress-wrap {
+    margin-top: 14px; display: none;
+}
+.progress-wrap.show { display: block; }
+.progress-bar {
+    height: 4px; background: var(--border); border-radius: 2px;
+    overflow: hidden; margin-top: 6px;
+}
+.progress-bar::after {
+    content: ''; display: block; height: 100%; width: 40%;
+    background: var(--brand); border-radius: 2px;
+    animation: slide 1s infinite;
+}
+@keyframes slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(300%); }
+}
+.progress-text { font-size: 12px; color: var(--text-2); }
+.log {
+    background: var(--bg); border-radius: 8px; padding: 14px;
+    font-family: 'Consolas', monospace; font-size: 12px;
+    max-height: 220px; overflow-y: auto; color: var(--text-2);
+    white-space: pre-wrap; margin-top: 14px;
+}
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { text-align: left; padding: 10px 12px; color: var(--text-2); font-weight: 500; border-bottom: 1px solid var(--border); font-size: 12px; }
 td { padding: 10px 12px; border-bottom: 1px solid var(--bg); }
-tr:hover td { background: var(--bg); }
+.row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.divider { border-top: 1px solid var(--border); margin: 16px 0; }
 </style>
 </head>
 <body>
 
 <div class="titlebar">
-    <div class="dot" style="background:#2563eb"></div>
+    <div class="dot"></div>
     <div class="title">ACK WiFi Auditor</div>
     <div class="spacer"></div>
     <button onclick="minimizeWin()">—</button>
@@ -150,19 +146,37 @@ tr:hover td { background: var(--bg); }
         <p id="subtitle">通过 SSH 连接 VMware 虚拟机</p>
     </div>
 
+    <!-- 连接页 -->
     <div id="page-connect" class="page">
         <div class="card">
             <h3><span class="status off" id="ssh-status"></span>SSH 状态：<span id="ssh-state-text">未连接</span></h3>
-            <button class="btn" onclick="connectKali()">自动探测并连接</button>
-            <button class="btn btn-secondary" onclick="disconnectKali()">断开</button>
-            <div class="log" id="connect-log"></div>
+            <div class="row">
+                <button class="btn" id="btn-auto" onclick="connectAuto()">自动探测并连接</button>
+            </div>
+            <div class="divider"></div>
+            <div class="row">
+                <input class="input" id="manual-ip" placeholder="手动输入 Kali IP，如 192.168.199.131">
+                <button class="btn btn-secondary" id="btn-manual" onclick="connectManual()">连接</button>
+                <button class="btn btn-secondary" onclick="disconnectKali()">断开</button>
+            </div>
+            <!-- 进度 -->
+            <div class="progress-wrap" id="connect-progress">
+                <div class="progress-text" id="connect-progress-text">正在工作...</div>
+                <div class="progress-bar"></div>
+            </div>
+            <div class="log" id="connect-log" style="display:none"></div>
         </div>
     </div>
 
+    <!-- 扫描页 -->
     <div id="page-scan" class="page" style="display:none">
         <div class="card">
             <h3>附近 Wi-Fi</h3>
-            <button class="btn" onclick="scanWifi()">开始扫描</button>
+            <button class="btn" id="btn-scan" onclick="scanWifi()">开始扫描（约 45 秒）</button>
+            <div class="progress-wrap" id="scan-progress">
+                <div class="progress-text" id="scan-progress-text">扫描中...</div>
+                <div class="progress-bar"></div>
+            </div>
             <div style="margin-top:14px">
                 <table>
                     <thead><tr><th>SSID</th><th>频段</th><th>信道</th><th>信号</th><th>加密</th></tr></thead>
@@ -172,6 +186,7 @@ tr:hover td { background: var(--bg); }
         </div>
     </div>
 
+    <!-- 攻击页 -->
     <div id="page-attack" class="page" style="display:none">
         <div class="card">
             <h3>攻击模块</h3>
@@ -183,6 +198,7 @@ tr:hover td { background: var(--bg); }
         </div>
     </div>
 
+    <!-- 捕获页 -->
     <div id="page-capture" class="page" style="display:none">
         <div class="card">
             <h3>捕获结果</h3>
@@ -196,37 +212,89 @@ tr:hover td { background: var(--bg); }
 </div>
 
 <script>
+const $ = id => document.getElementById(id);
+let connectTimer = null, scanTimer = null;
+
 function show(e, page) {
     document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
-    document.getElementById('page-' + page).style.display = 'block';
+    $('page-' + page).style.display = 'block';
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     e.target.classList.add('active');
     const titles = {connect:['连接 Kali','通过 SSH 连接 VMware 虚拟机'], scan:['扫描 Wi-Fi','被动监听 + 主动探测'], attack:['攻击','选择攻击模块'], capture:['捕获结果','Evil Twin 钓鱼捕获的凭证']};
-    document.getElementById('title').textContent = titles[page][0];
-    document.getElementById('subtitle').textContent = titles[page][1];
+    $('title').textContent = titles[page][0];
+    $('subtitle').textContent = titles[page][1];
 }
 function minimizeWin() { window.pywebview.api.minimize(); }
 function closeWin() { window.pywebview.api.close(); }
 
-function connectKali() {
-    window.pywebview.api.connect_kali().then(r => {
-        document.getElementById('connect-log').textContent = r;
+// ---- 连接 ----
+function connectAuto() {
+    $('btn-auto').disabled = true;
+    $('connect-progress').classList.add('show');
+    $('connect-log').style.display = 'none';
+    window.pywebview.api.connect_kali_auto();
+    connectTimer = setInterval(pollConnect, 300);
+}
+function connectManual() {
+    const ip = $('manual-ip').value.trim();
+    if (!ip) { $('manual-ip').focus(); return; }
+    $('btn-manual').disabled = true;
+    $('connect-progress').classList.add('show');
+    $('connect-log').style.display = 'none';
+    window.pywebview.api.connect_kali_manual(ip);
+    connectTimer = setInterval(pollConnect, 300);
+}
+function pollConnect() {
+    window.pywebview.api.get_connect_state().then(s => {
+        $('connect-progress-text').textContent = s.progress || '工作中...';
+        if (s.done) {
+            clearInterval(connectTimer); connectTimer = null;
+            $('connect-progress').classList.remove('show');
+            $('btn-auto').disabled = false;
+            $('btn-manual').disabled = false;
+            $('connect-log').style.display = 'block';
+            $('connect-log').textContent = s.message;
+            if (s.connected) {
+                $('ssh-status').classList.add('on');
+                $('ssh-state-text').textContent = '已连接';
+            }
+        }
     });
 }
 function disconnectKali() {
-    window.pywebview.api.disconnect_kali().then(r => {
-        document.getElementById('connect-log').textContent = r;
-        document.getElementById('ssh-status').classList.remove('on');
-        document.getElementById('ssh-state-text').textContent = '未连接';
+    window.pywebview.api.disconnect_kali();
+    $('ssh-status').classList.remove('on');
+    $('ssh-state-text').textContent = '未连接';
+    $('connect-log').textContent = '已断开';
+}
+
+// ---- 扫描 ----
+function scanWifi() {
+    $('btn-scan').disabled = true;
+    $('scan-progress').classList.add('show');
+    window.pywebview.api.scan_wifi().then(r => {
+        if (r === 'not_connected') {
+            $('scan-progress').classList.remove('show');
+            $('btn-scan').disabled = false;
+            $('wifi-list').innerHTML = "<tr><td colspan='5' style='color:#ef4444'>请先连接 Kali</td></tr>";
+        } else {
+            scanTimer = setInterval(pollScan, 500);
+        }
     });
 }
-function scanWifi() {
-    window.pywebview.api.scan_wifi().then(r => {
-        document.getElementById('wifi-list').innerHTML = r;
+function pollScan() {
+    window.pywebview.api.get_scan_state().then(s => {
+        $('scan-progress-text').textContent = s.progress || '扫描中...';
+        if (s.done) {
+            clearInterval(scanTimer); scanTimer = null;
+            $('scan-progress').classList.remove('show');
+            $('btn-scan').disabled = false;
+            $('wifi-list').innerHTML = s.rows || "<tr><td colspan='5' style='color:#ef4444'>" + (s.message||'扫描失败') + "</td></tr>";
+        }
     });
 }
 function logAction(msg) {
-    document.getElementById('attack-log').textContent = '已触发：' + msg + '\n（完整攻击流程后续接入）';
+    $('attack-log').textContent = '已触发：' + msg + '\n（完整攻击流程后续接入）';
 }
 </script>
 </body>
