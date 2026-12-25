@@ -289,13 +289,128 @@ def require_authorized():
 # SSH 连接模块
 # =====================================================
 
+def detect_vmnet_subnet():
+    """读取 Windows 上 VMware VMnet8 (NAT) 网卡的本机 IP，推导 Kali 网段。"""
+
+    import subprocess
+
+    try:
+        out = subprocess.check_output(
+            ["ipconfig"], text=True, encoding="gbk", errors="ignore"
+        )
+    except Exception as exc:
+        print(f"  [调试] ipconfig 读取失败：{exc}")
+        return None
+
+    out_lines = out.splitlines()
+
+    for i, line in enumerate(out_lines):
+
+        # 网卡标题行，如：以太网适配器 VMware Network Adapter VMnet8:
+        if "VMnet8" in line:
+
+            # 从标题往下找 IPv4（标题后几行内会给出本机 IP）
+            for j in range(i, min(i + 10, len(out_lines))):
+
+                m = re.search(
+                    r"IPv4[^\d]*(\d+)\.(\d+)\.(\d+)\.(\d+)",
+                    out_lines[j]
+                )
+                if m:
+                    a, b, c, _ = m.groups()
+                    return f"{a}.{b}.{c}"
+
+    return None
+
+
+def discover_kali_host():
+    """自动探测本机 VMware 网段内运行着 SSH 的 Kali 虚拟机。"""
+
+    import socket
+    from concurrent.futures import ThreadPoolExecutor
+
+    subnet = detect_vmnet_subnet()
+
+    if not subnet:
+        print("  未检测到 VMware VMnet8 网卡网段。")
+        print("  请确认 Kali 已用 NAT 模式开机。")
+        return None
+
+    print(f"  检测到 VMware 网段：{subnet}.x")
+    print("  正在自动扫描该网段内的 Kali（22 端口）...")
+
+    # 先找出开着 22 端口的地址（快速）
+    open_ips = []
+
+    def probe(ip):
+        try:
+            sock = socket.create_connection((ip, 22), timeout=0.6)
+            sock.close()
+            return ip
+        except OSError:
+            return None
+
+    candidates = [f"{subnet}.{i}" for i in range(1, 255)]
+
+    with ThreadPoolExecutor(max_workers=64) as pool:
+        for result in pool.map(probe, candidates):
+            if result:
+                open_ips.append(result)
+
+    if not open_ips:
+        print("  该网段没有发现开着 22 端口的主机。")
+        return None
+
+    print(f"  发现 {len(open_ips)} 台主机开着 SSH，正在识别 Kali...")
+
+    # 再用 kali/kali 实测登录，确认是 Kali 且密码对
+    for ip in open_ips:
+        try:
+            test = paramiko.SSHClient()
+            test.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            test.connect(
+                hostname=ip, port=22,
+                username=KALI_USER, password=KALI_PASSWORD,
+                timeout=4, banner_timeout=4, auth_timeout=4,
+                look_for_keys=False, allow_agent=False
+            )
+            _stdout, _stderr, _code = test.exec_command("whoami")
+            user = _stdout.read().decode().strip()
+            test.close()
+
+            if user == KALI_USER:
+                print(f"  已识别 Kali：{ip}（用户 {user}）")
+                return ip
+
+        except Exception:
+            continue
+
+    print("  开着 22 端口的主机中，没有用 kali/kali 登录成功的。")
+    return None
+
+
 def connect_kali():
     global ssh_client, ssh_connected, sudo_password
 
     print("\n========== SSH 连接 Kali（VMware）==========\n")
     print(f"账号已写死：{KALI_USER} / {KALI_PASSWORD}，端口 {KALI_PORT}\n")
 
-    host = input(f"Kali 地址（如 {KALI_HOST_HINT}）：").strip()
+    # 先自动探测，探测不到再问用户
+    host = None
+
+    print("  [1] 自动探测本机 VMware 网段里的 Kali（推荐）")
+    print(f"  [2] 手动输入地址（如 {KALI_HOST_HINT}）")
+
+    mode = input("\n  选择 [1]：").strip()
+
+    if mode == "2":
+        host = input(f"  Kali 地址：").strip()
+    else:
+        host = discover_kali_host()
+        if not host:
+            retry = input("\n  自动探测失败，是否手动输入地址？(y/n)：").strip().lower()
+            if retry == "y":
+                host = input(f"  Kali 地址：").strip()
 
     if not host:
         print("地址不能为空。")
