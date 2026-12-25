@@ -131,7 +131,7 @@ tr:hover td { background: var(--bg); }
     <div class="nav-item active" onclick="show(event,'connect')">🔌 连接 Kali</div>
     <div class="nav-item" onclick="show(event,'scan')">📡 扫描 Wi-Fi</div>
     <div class="nav-group">攻击</div>
-    <div class="nav-item" onclick="show(event,'attack')">⚔️ 攻击模块</div>
+    <div class="nav-item" onclick="show(event,'wifite')">🤖 wifite2 全自动</div>
     <div class="nav-group">结果</div>
     <div class="nav-item" onclick="show(event,'capture')">🎣 捕获结果</div>
 </div>
@@ -171,10 +171,10 @@ tr:hover td { background: var(--bg); }
         <div class="card">
             <h3>扫描模式</h3>
             <div class="row">
-                <button class="btn btn-secondary" id="scan-quick" onclick="scanWifi('quick')">快速 25s</button>
-                <button class="btn" id="scan-standard" onclick="scanWifi('standard')">标准 45s</button>
-                <button class="btn btn-secondary" id="scan-deep" onclick="scanWifi('deep')">深度 ~70s</button>
-                <button class="btn btn-secondary" id="scan-active" onclick="scanWifi('active')">主动探测</button>
+                <button class="btn btn-secondary" onclick="confirmScan('quick')">快速 25s</button>
+                <button class="btn btn-secondary" onclick="confirmScan('standard')">标准 45s</button>
+                <button class="btn btn-secondary" onclick="confirmScan('deep')">深度 ~70s</button>
+                <button class="btn btn-secondary" onclick="confirmScan('active')">主动探测</button>
                 <button class="btn btn-danger" onclick="clearScan()">清空列表</button>
             </div>
             <div class="row" style="font-size:11px;color:var(--text-2)">
@@ -200,43 +200,23 @@ tr:hover td { background: var(--bg); }
         </div>
     </div>
 
-    <!-- 攻击页 -->
-    <div id="page-attack" class="page" style="display:none">
+    <!-- wifite2 全自动页（不针对单个 WiFi） -->
+    <div id="page-wifite" class="page" style="display:none">
         <div class="card">
-            <h3>攻击模块 <span style="font-weight:400;color:var(--text-3);font-size:11px">（需先连接 Kali + 扫描选目标）</span></h3>
-            <div class="attack-grid">
-                <div class="attack-card" onclick="attackAction('handshake')">
-                    <h4>① 抓握手包 + 字典爆破</h4>
-                    <p>aireplay 触发重连抓取 WPA 四次握手，aircrack-ng 用 rockyou 字典爆破密码。WPA2 网络最常用。</p>
-                    <span class="tag">WPA/WPA2</span>
-                </div>
-                <div class="attack-card" onclick="attackAction('pmkid')">
-                    <h4>② PMKID 抓取 + 爆破</h4>
-                    <p>无需客户端在线，直接从 AP 抓 PMKID，转 hashcat 22000 格式爆破。适合无客户端的网络。</p>
-                    <span class="tag">无需客户端</span>
-                </div>
-                <div class="attack-card" onclick="attackAction('deauth')">
-                    <h4>③ 反认证断网</h4>
-                    <p>aireplay-ng 持续发送 deauth 帧，把目标网络下所有客户端踢下线，表现为持续掉线。</p>
-                    <span class="tag">干扰</span>
-                </div>
-                <div class="attack-card" onclick="attackAction('eviltwin')">
-                    <h4>④ Evil Twin 钓鱼热点</h4>
-                    <p>airbase-ng 起同名假热点 + 假认证页，客户端连入后输入的 Wi-Fi 密码实时回显。</p>
-                    <span class="tag">钓鱼</span>
-                </div>
-                <div class="attack-card" onclick="attackAction('wps')">
-                    <h4>⑤ WPS PIN 破解</h4>
-                    <p>reaver 暴力猜 WPS PIN，老路由器开了 WPS 的话几秒出明文密码。</p>
-                    <span class="tag">WPS</span>
-                </div>
-                <div class="attack-card" onclick="attackAction('wifite')">
-                    <h4>⑥ wifite2 全自动</h4>
-                    <p>自动扫所有 WPA2/WPS 网络轮流攻击，无人值守，破解到密码自动保存。</p>
-                    <span class="tag">全自动</span>
-                </div>
+            <h3>wifite2 全自动攻击 <span style="font-weight:400;color:var(--text-3);font-size:11px">（自动扫描所有网络，不针对单个）</span></h3>
+            <p style="font-size:12px;color:var(--text-2);line-height:1.6;margin-bottom:12px">
+                自动扫所有 WPA2/WPS 网络，轮流尝试：握手包抓取 → PMKID → WPS PIN。<br>
+                全程无人值守，破解到密码自动保存。适合大范围批量审计。
+            </p>
+            <div class="row">
+                <input class="input" id="wifite-time" placeholder="运行分钟数" value="20" style="width:140px">
+                <button class="btn" id="btn-wifite" onclick="startWifite()">启动全自动</button>
             </div>
-            <div class="log" id="attack-log"></div>
+            <div class="progress-wrap" id="wifite-progress">
+                <div class="progress-text" id="wifite-progress-text">运行中...</div>
+                <div class="progress-bar"></div>
+            </div>
+            <div class="log" id="wifite-log"></div>
         </div>
     </div>
 
@@ -262,10 +242,10 @@ function show(e, page) {
     $('page-' + page).style.display = 'block';
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     e.currentTarget.classList.add('active');
-    const titles = {
+const titles = {
         connect: ['连接 Kali', '通过 SSH 连接 VMware 虚拟机'],
-        scan: ['扫描 Wi-Fi', '被动监听 + 主动探测'],
-        attack: ['攻击模块', '选择攻击方式（需先连接 + 选目标）'],
+        scan: ['扫描 Wi-Fi', '被动监听 + 主动探测，点击某行选目标攻击'],
+        wifite: ['wifite2 全自动', '不针对单个 WiFi，批量扫描所有网络'],
         capture: ['捕获结果', 'Evil Twin 钓鱼捕获的凭证'],
     };
     $('title').textContent = titles[page][0];
@@ -313,14 +293,21 @@ function disconnectKali() {
     $('connect-log').textContent = '已断开';
 }
 
-// ---- 扫描 ----
+// ---- 扫描（带确认弹窗） ----
+function confirmScan(mode) {
+    const names = {quick:'快速(25s)', standard:'标准(45s)', deep:'深度(~70s)', active:'主动探测'};
+    if (confirm(`确认开始【${names[mode]}】扫描？`)) {
+        scanWifi(mode);
+    }
+}
 function scanWifi(mode) {
-    ['quick','standard','deep','active'].forEach(m => $('scan-'+m).disabled = true);
+    const btns = document.querySelectorAll('#page-scan .row:first-of-type .btn');
+    btns.forEach(b => b.disabled = true);
     $('scan-progress').classList.add('show');
     window.pywebview.api.scan_wifi(mode).then(r => {
         if (r === 'not_connected') {
             $('scan-progress').classList.remove('show');
-            ['quick','standard','deep','active'].forEach(m => $('scan-'+m).disabled = false);
+            btns.forEach(b => b.disabled = false);
             $('wifi-list').innerHTML = "<tr><td colspan='5' style='color:var(--red)'>请先连接 Kali</td></tr>";
         } else {
             scanTimer = setInterval(pollScan, 500);
@@ -333,7 +320,7 @@ function pollScan() {
         if (s.done) {
             clearInterval(scanTimer); scanTimer = null;
             $('scan-progress').classList.remove('show');
-            ['quick','standard','deep','active'].forEach(m => $('scan-'+m).disabled = false);
+            document.querySelectorAll('#page-scan .row:first-of-type .btn').forEach(b => b.disabled = false);
             if (s.ok) {
                 $('wifi-list').innerHTML = s.rows || "<tr><td colspan='5' style='color:var(--text-3)'>未发现网络</td></tr>";
                 const m = s.progress.match(/共 (\d+) 个/);
@@ -351,9 +338,20 @@ function clearScan() {
     });
 }
 
-// ---- 攻击（占位，待接入） ----
-function attackAction(name) {
-    $('attack-log').textContent = `已触发：${name}\n（该攻击模块的 GUI 接入开发中，请先用原 CLI 版）`;
+// ---- 点列表行 -> 选攻击手段 ----
+function pickTarget(ssid, bssid, channel) {
+    const msg = `目标：${ssid}\nBSSID：${bssid}  信道：${channel}\n\n选择攻击手段：\n\n确定 = 抓握手包 + 字典爆破\n取消 = 不攻击`;
+    if (confirm(msg)) {
+        alert(`已选【抓握手包】攻击 ${ssid}\n（该攻击模块 GUI 接入开发中，请先用原 CLI 版）`);
+    }
+}
+
+// ---- wifite2 全自动 ----
+function startWifite() {
+    const mins = $('wifite-time').value || '20';
+    $('btn-wifite').disabled = true;
+    $('wifite-progress').classList.add('show');
+    $('wifite-log').textContent = `启动 wifite2，运行 ${mins} 分钟...\n（GUI 接入开发中，请先用原 CLI 版菜单 6）`;
 }
 </script>
 </body>

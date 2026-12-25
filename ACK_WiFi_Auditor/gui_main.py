@@ -120,11 +120,12 @@ class Api:
                 rows = ""
                 for n in nets:
                     rows += (
-                        f"<tr><td>{n['ssid']}</td>"
+                        f"<tr style='cursor:pointer' onclick='pickTarget(\"{n['ssid']}\",\"{n['bssid']}\",\"{n['channel']}\")'>"
+                        f"<td>{n['ssid']}</td>"
                         f"<td>{n.get('band','')}</td>"
                         f"<td>{n['channel']}</td>"
                         f"<td>{n['signal']}</td>"
-                        f"<td>{n['encryption']}</td></tr>"
+                        f"<td>{n.get('security','')}</td></tr>"
                     )
                 set_state("scan", running=False, done=True, ok=True,
                           rows=rows, progress=f"扫描完成，共 {len(nets)} 个网络")
