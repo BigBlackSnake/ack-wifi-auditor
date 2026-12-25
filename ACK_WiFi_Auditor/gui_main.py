@@ -17,7 +17,9 @@ state_lock = threading.Lock()
 task_state = {
     "connect": {"running": False, "done": False, "ok": False, "message": "", "progress": ""},
     "scan":    {"running": False, "done": False, "ok": False, "message": "", "rows": "", "progress": ""},
+    "wifite":  {"running": False, "done": False, "ok": False, "message": "", "progress": ""},
 }
+stop_flags = {"scan": False, "wifite": False}
 
 
 def set_state(key, **kw):
@@ -139,6 +141,11 @@ class Api:
     def get_scan_state(self):
         return get_state("scan")
 
+    def stop_scan(self):
+        """优雅停止扫描：标记 flag，worker 结束后输出已采集数据"""
+        stop_flags["scan"] = True
+        return "stopping"
+
     def clear_scan(self):
         try:
             core.gui_clear_scan()
@@ -146,18 +153,83 @@ class Api:
         except Exception as e:
             return str(e)
 
+    # ---- wifite2 全自动 ----
+    def start_wifite(self, minutes=20):
+        if task_state["wifite"]["running"]:
+            return "already"
+        if not core.ssh_connected:
+            return "not_connected"
+        stop_flags["wifite"] = False
+        set_state("wifite", running=True, done=False, ok=False,
+                  message="", progress=f"启动 wifite2，运行 {minutes} 分钟...")
+
+        def worker():
+            try:
+                if not core.ensure_adapter_and_monitor():
+                    set_state("wifite", running=False, done=True, ok=False,
+                              message="监听网卡未就绪", progress="失败")
+                    return
+                set_state("wifite", progress="启动 wifite2 扫描所有网络...")
+                # 后台跑，循环读日志
+                cmd = (f"cd {core.WORK_DIR} && "
+                       f"script -qec \"wifite --dict /usr/share/wordlists/rockyou.txt "
+                       f"--kill -mac -p 90\" /dev/null 2>&1")
+                core.execute_remote("pkill -f wifite", True, timeout=10)
+                _, out, err = core.execute_remote(cmd, True, timeout=int(minutes) * 60)
+                # 结束后读已采集的破解结果
+                _, cracked, _ = core.execute_remote(
+                    "cat /root/.wifite/cracked.json 2>/dev/null; "
+                    "ls -la /root/.wifite/ 2>/dev/null", timeout=10)
+                tail = (out or "")[-1500:]
+                msg = "=== wifite2 运行结束 ===\n\n"
+                msg += "--- 已采集数据 ---\n"
+                msg += (cracked or "（暂无破解结果）") + "\n\n--- 运行日志尾部 ---\n"
+                msg += tail
+                set_state("wifite", running=False, done=True, ok=True,
+                          message=msg, progress="运行结束")
+            except Exception as e:
+                set_state("wifite", running=False, done=True, ok=False,
+                          message=f"wifite 异常：{e}", progress="出错")
+
+        threading.Thread(target=worker, daemon=True).start()
+        return "started"
+
+    def stop_wifite(self):
+        """优雅停止 wifite：杀进程后输出已采集数据"""
+        stop_flags["wifite"] = True
+        try:
+            core.execute_remote("pkill -INT wifite", True, timeout=10)
+        except Exception:
+            pass
+        set_state("wifite", progress="正在停止并保存已采集数据...")
+        return "stopping"
+
+    def get_wifite_state(self):
+        return get_state("wifite")
+
 
 def main():
     global window
     api = Api()
+
+    # 计算屏幕居中的 geometry
+    try:
+        import webview
+        screens = webview.screens
+        sw, sh = screens[0].width, screens[0].height if screens else (1920, 1080)
+    except Exception:
+        sw, sh = 1920, 1080
+    w, h = 1000, 680
+    x, y = (sw - w) // 2, (sh - h) // 2
+
     window = webview.create_window(
         "ACK WiFi Auditor",
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui", "index.html"),
         js_api=api,
-        width=1000,
-        height=680,
+        width=w, height=h,
+        x=x, y=y,   # 居中
         min_size=(900, 600),
-        frameless=False,   # 用系统标题栏，避免 frameless 拖拽 bug
+        frameless=False,
     )
     webview.start(debug=False)
 

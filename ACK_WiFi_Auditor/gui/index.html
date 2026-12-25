@@ -210,7 +210,8 @@ tr:hover td { background: var(--bg); }
             </p>
             <div class="row">
                 <input class="input" id="wifite-time" placeholder="运行分钟数" value="20" style="width:140px">
-                <button class="btn" id="btn-wifite" onclick="startWifite()">启动全自动</button>
+                <button class="btn" id="btn-wifite-start" onclick="startWifite()">启动全自动</button>
+                <button class="btn btn-danger" id="btn-wifite-stop" onclick="stopWifite()" style="display:none">停止并保存结果</button>
             </div>
             <div class="progress-wrap" id="wifite-progress">
                 <div class="progress-text" id="wifite-progress-text">运行中...</div>
@@ -346,12 +347,41 @@ function pickTarget(ssid, bssid, channel) {
     }
 }
 
-// ---- wifite2 全自动 ----
+// ---- wifite2 全自动（真实接入） ----
+let wifiteTimer = null;
 function startWifite() {
     const mins = $('wifite-time').value || '20';
-    $('btn-wifite').disabled = true;
+    if (!confirm(`确认启动 wifite2 全自动，运行 ${mins} 分钟？`)) return;
+    $('btn-wifite-start').disabled = true;
+    $('btn-wifite-stop').style.display = '';
     $('wifite-progress').classList.add('show');
-    $('wifite-log').textContent = `启动 wifite2，运行 ${mins} 分钟...\n（GUI 接入开发中，请先用原 CLI 版菜单 6）`;
+    $('wifite-log').textContent = '';
+    window.pywebview.api.start_wifite(mins).then(r => {
+        if (r === 'not_connected') {
+            $('wifite-progress').classList.remove('show');
+            $('btn-wifite-start').disabled = false;
+            $('btn-wifite-stop').style.display = 'none';
+            $('wifite-log').textContent = '请先连接 Kali';
+        } else {
+            wifiteTimer = setInterval(pollWifite, 800);
+        }
+    });
+}
+function pollWifite() {
+    window.pywebview.api.get_wifite_state().then(s => {
+        $('wifite-progress-text').textContent = s.progress || '运行中...';
+        if (s.done) {
+            clearInterval(wifiteTimer); wifiteTimer = null;
+            $('wifite-progress').classList.remove('show');
+            $('btn-wifite-start').disabled = false;
+            $('btn-wifite-stop').style.display = 'none';
+            $('wifite-log').textContent = s.message || '完成';
+        }
+    });
+}
+function stopWifite() {
+    window.pywebview.api.stop_wifite();
+    $('wifite-progress-text').textContent = '正在停止并保存已采集数据...';
 }
 </script>
 </body>
