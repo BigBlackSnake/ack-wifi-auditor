@@ -185,7 +185,7 @@ class Api:
             )
         return rows
 
-    def scan_wifi(self, mode="standard"):
+    def scan_wifi(self, mode="passive_low", duration=60):
         if task_state["scan"]["running"]:
             return "already"
         if not core.ssh_connected:
@@ -194,8 +194,8 @@ class Api:
         occupied = _try_acquire("scan")
         if occupied:
             return f"busy:{occupied}"
-        mode_name = {"quick": "快速(25秒)", "standard": "标准(45秒)",
-                     "deep": "深度(分频段两轮)", "active": "主动(iw scan)"}.get(mode, mode)
+        mode_name = {"passive_low": "被动低频(2.4G+低5G)", "passive_high": "被动高频(149-165)",
+                     "active_low": "主动低频(2.4G+低5G)", "active_high": "主动高频(149-165)"}.get(mode, mode)
         set_state("scan", running=True, done=False, ok=False, message="", rows="",
                   progress=f"{mode_name}：正在检测网卡并开启监听...")
 
@@ -232,106 +232,150 @@ class Api:
 
                 set_state("scan", progress=f"{mode_name}：网卡 {mon} 已确认监听模式，开始扫描...")
 
-                # 步骤2：airodump-ng 后台跑，主线程每 3 秒读 CSV 实时更新
+                # 步骤2：扫描（被动=airodump-ng，主动=iw dev scan）
                 import time as _time
-                duration_map = {"quick": 40, "standard": 60, "deep": 30, "active": 30}
-                band_map = {"quick": "abg", "standard": "abg", "deep": "bg", "active": "abg"}
-                # deep 模式：分两轮，先 bg（2.4G）再 a（5G）
-                band_list = ["bg", "a"] if mode == "deep" else [band_map.get(mode, "abg")]
-                total_rounds = len(band_list)
+                CHANNELS_HIGH_5G = "149,153,157,161,165"
+                is_active = mode.startswith("active")
+                is_high = mode.endswith("high")
 
-                for round_idx, band in enumerate(band_list):
-                    round_name = f"第{round_idx+1}/{total_rounds}轮" if total_rounds > 1 else ""
-                    band_label = "2.4G" if band == "bg" else ("5G" if band == "a" else "全频段")
-                    duration = duration_map.get(mode, 25)
-
-                    set_state("scan", progress=f"{mode_name}：{round_name} 扫描 {band_label} ({duration}s)...")
-
-                    prefix = f"{core.WORK_DIR}/scan"
-                    # 彻底清理：杀所有残留 airodump-ng，等 2 秒确保端口释放
-                    core.execute_remote("pkill -9 -f airodump-ng 2>/dev/null; sleep 1", True, timeout=15)
-                    core.execute_remote(f"rm -f {prefix}-*.csv {prefix}-*.cap", True, timeout=20)
-                    # 不清空 core.wifi_networks，累计合并（去重由 BSSID 判断）
-
-                    # 后台启动 airodump-ng（sudo 下 $! 取不到 PID，用 pgrep 找）
-                    cmd = (f"cd {core.WORK_DIR} && timeout -s INT {duration} "
-                           f"airodump-ng --band {band} --write-interval 5 --output-format csv "
-                           f"-w scan {mon}")
-                    log_file = f"{core.WORK_DIR}/logs/scan_airodump.log"
-                    wrapped = f"nohup bash -c \"{cmd}\" > {log_file} 2>&1 &"
-                    core.execute_remote(wrapped, True, timeout=15)
-                    # 等 3 秒让 airodump-ng 启动并第一次写 CSV
+                if is_active:
+                    # === 主动扫描：退出监听 -> iw dev scan -> 恢复监听 ===
+                    try:
+                        duration = max(10, min(300, int(duration)))
+                    except Exception:
+                        duration = 30
+                    set_state("scan", progress=f"{mode_name}：临时退出监听，主动探测...")
+                    _, phy_if, _ = core.execute_remote(f"iw dev {mon} info 2>&1 | grep -o 'wlan[0-9]' | head -1", timeout=5)
+                    phy_if = (phy_if or "").strip() or "wlan0"
+                    core.execute_remote(f"sudo -S airmon-ng stop {mon} 2>/dev/null", True, timeout=15)
                     __import__('time').sleep(3)
-
-                    # 验证 airodump-ng 是否真的在跑
-                    _, ps_check, _ = core.execute_remote("pgrep -f airodump-ng | head -1", timeout=5)
-                    if not ps_check.strip():
-                        # airodump-ng 没启动成功，读日志报错
-                        _, err_log, _ = core.execute_remote(f"cat {log_file} 2>&1", timeout=5)
-                        set_state("scan", running=False, done=True, ok=False,
-                                  message=f"airodump-ng 启动失败。\n\n--- 日志 ---\n{err_log or '(空)'}",
-                                  progress="启动失败")
-                        return
-
-                    # 主线程每 3 秒读一次 CSV，实时更新 wifi_networks
-                    start_time = _time.time()
-                    while True:
-                        if stop_flags.get("scan"):
-                            break
-                        elapsed = int(_time.time() - start_time)
-                        if elapsed >= duration:
-                            break
-                        # 读所有 CSV 文件
-                        _, all_csv, _ = core.execute_remote(f"cat {prefix}-*.csv 2>/dev/null", timeout=10)
-                        if all_csv:
-                            fresh = core.parse_airodump_csv(all_csv)
-                            if fresh:
-                                # 先给每个网络算 clients
-                                for item in fresh:
-                                    item["clients"] = str(core.count_clients(all_csv, item["bssid"]))
-                                # 按 BSSID 建索引，更新已有的或追加新的
-                                existing = {n["bssid"]: n for n in core.wifi_networks}
-                                for item in fresh:
-                                    if item["bssid"] in existing:
-                                        # 更新 clients 和 signal（有新数据就刷新）
-                                        existing[item["bssid"]]["clients"] = item["clients"]
-                                        existing[item["bssid"]]["signal"] = item["signal"]
-                                    else:
-                                        core.wifi_networks.append(item)
-                                        existing[item["bssid"]] = item
-                            # 调试：如果 CSV 里有 Station 数据，推到日志窗口
-                            if "Station MAC" in all_csv:
-                                station_lines = [l for l in all_csv.splitlines() if l.strip() and not l.startswith("BSSID") and not l.startswith("Station MAC") and "," in l]
-                                # 只在有客户端数据时推一次
-                                if elapsed % 9 == 0:  # 每 9 秒推一次
-                                    try:
-                                        log_window.evaluate_js(f"appendLog({__import__('json').dumps('[扫描] Station 数据: ' + str(len([l for l in station_lines if not l.startswith('BSSID')])) + ' 行')})")
-                                    except Exception:
-                                        pass
-                        count = len(core.wifi_networks)
-                        set_state("scan", progress=f"{mode_name}：{round_name} {band_label} 已发现 {count} 个... ({elapsed}s/{duration}s)")
-                        _time.sleep(3)
-
-                    # 停止 airodump-ng
-                    core.execute_remote("pkill -f airodump-ng", True, timeout=10)
-
-                    # 最终补读一次 CSV 看有没有新数据
-                    _, all_csv, _ = core.execute_remote(f"cat {prefix}-*.csv 2>/dev/null", timeout=15)
-                    fresh = core.parse_airodump_csv(all_csv or "")
+                    core.monitor_interface = None  # 清空，让 ensure 重新检测
+                    # 关键：停掉 NetworkManager 和 wpa_supplicant，否则 iw scan 报 Device or resource busy
+                    core.execute_remote("systemctl stop NetworkManager wpa_supplicant 2>/dev/null", True, timeout=10)
+                    __import__('time').sleep(3)
+                    core.execute_remote(f"ip link set {phy_if} up 2>/dev/null", True, timeout=10)
+                    __import__('time').sleep(2)
+                    # 用 sudo 跑 iw scan（普通用户可能权限不够）
+                    set_state("scan", progress=f"{mode_name}：sudo iw dev {phy_if} scan 主动探测中...")
+                    _, iw_out, _ = core.execute_remote(f"sudo -S iw dev {phy_if} scan 2>&1", True, timeout=60)
+                    # 调试：把 iw scan 输出行数推到日志
+                    out_lines = len((iw_out or "").splitlines())
+                    self.push_log(f"[扫描] iw scan 输出 {out_lines} 行: {(iw_out or '')[:200]!r}")
+                    fresh = core.parse_iw_scan(iw_out or "")
+                    if is_high and fresh:
+                        fresh = [n for n in fresh if str(n.get("channel", "")) in ("149", "153", "157", "161", "165")]
+                    self.push_log(f"[扫描] 解析到 {len(fresh)} 个网络")
                     if fresh:
-                        for item in fresh:
-                            item["clients"] = str(core.count_clients(all_csv or "", item["bssid"]))
                         existing = {n["bssid"]: n for n in core.wifi_networks}
                         for item in fresh:
-                            if item["bssid"] in existing:
-                                existing[item["bssid"]]["clients"] = item["clients"]
-                                existing[item["bssid"]]["signal"] = item["signal"]
-                            else:
+                            if item["bssid"] not in existing:
                                 core.wifi_networks.append(item)
+                                existing[item["bssid"]] = item
+                    # 恢复监听
+                    set_state("scan", progress=f"{mode_name}：恢复监听模式...")
+                    core.execute_remote("airmon-ng check kill 2>/dev/null; systemctl stop NetworkManager wpa_supplicant 2>/dev/null", True, timeout=15)
+                    __import__('time').sleep(2)
+                    ok = core.ensure_adapter_and_monitor()
+                    if not ok:
+                        set_state("scan", running=False, done=True, ok=False,
+                                  message=f"主动扫描完成但恢复监听失败。本次{len(fresh)}个，累计{len(core.wifi_networks)}个。请在Kali手动: sudo airmon-ng start {phy_if}",
+                                  progress="恢复监听失败")
+                        return
+                    count = len(core.wifi_networks)
+                    set_state("scan", running=False, done=True, ok=True,
+                              message=f"主动扫描完成，本次{len(fresh)}个，合并后共{count}个。",
+                              progress=f"完成 共{count}个")
+                    self.push_log(f"[扫描] 主动{'高频' if is_high else '低频'} 完成: 本次{len(fresh)}个, 累计{count}个")
+                    return
 
-                    # 如果用户点了停止，跳出轮次循环
+                # === 被动扫描：airodump-ng ===
+                if is_high:
+                    band_arg = f"-c {CHANNELS_HIGH_5G}"
+                    band_label = "被动高频(149-165)"
+                else:
+                    band_arg = "--band abg"
+                    band_label = "被动低频(2.4G+低5G)"
+                # 用用户传入的时长，限制在 10-300 秒
+                try:
+                    duration = max(10, min(300, int(duration)))
+                except Exception:
+                    duration = 60
+
+                set_state("scan", progress=f"{mode_name}：扫描 {band_label} ({duration}s)...")
+                prefix = f"{core.WORK_DIR}/scan"
+                core.execute_remote("pkill -9 -f airodump-ng 2>/dev/null; sleep 1", True, timeout=15)
+                core.execute_remote(f"rm -f {prefix}-*.csv {prefix}-*.cap", True, timeout=20)
+                # 关键：kill NetworkManager，否则抢信道
+                core.execute_remote("airmon-ng check kill 2>/dev/null; systemctl stop NetworkManager wpa_supplicant 2>/dev/null", True, timeout=15)
+                __import__('time').sleep(2)
+                # 重置信道到 1
+                core.execute_remote(f"iw dev {mon} set channel 1 2>&1", True, timeout=10)
+                __import__('time').sleep(1)
+
+                cmd = (f"cd {core.WORK_DIR} && timeout -s INT {duration} "
+                       f"airodump-ng {band_arg} --write-interval 5 --output-format csv "
+                       f"-w scan {mon}")
+                log_file = f"{core.WORK_DIR}/logs/scan_airodump.log"
+                wrapped = f"nohup bash -c \"{cmd}\" > {log_file} 2>&1 &"
+                core.execute_remote(wrapped, True, timeout=15)
+                __import__('time').sleep(3)
+
+                _, ps_check, _ = core.execute_remote("pgrep -f airodump-ng | head -1", timeout=5)
+                if not ps_check.strip():
+                    _, err_log, _ = core.execute_remote(f"cat {log_file} 2>&1", timeout=5)
+                    set_state("scan", running=False, done=True, ok=False,
+                              message=f"airodump-ng 启动失败。\n\n--- 日志 ---\n{err_log or '(空)'}",
+                              progress="启动失败")
+                    return
+
+                start_time = _time.time()
+                while True:
                     if stop_flags.get("scan"):
                         break
+                    elapsed = int(_time.time() - start_time)
+                    if elapsed >= duration:
+                        break
+                    _, all_csv, _ = core.execute_remote(f"cat {prefix}-*.csv 2>/dev/null", timeout=10)
+                    if all_csv:
+                        fresh = core.parse_airodump_csv(all_csv)
+                        if fresh:
+                            for item in fresh:
+                                item["clients"] = str(core.count_clients(all_csv, item["bssid"]))
+                            existing = {n["bssid"]: n for n in core.wifi_networks}
+                            for item in fresh:
+                                if item["bssid"] in existing:
+                                    existing[item["bssid"]]["clients"] = item["clients"]
+                                    existing[item["bssid"]]["signal"] = item["signal"]
+                                else:
+                                    core.wifi_networks.append(item)
+                                    existing[item["bssid"]] = item
+                    count = len(core.wifi_networks)
+                    set_state("scan", progress=f"{mode_name}：{band_label} 已发现 {count} 个... ({elapsed}s/{duration}s)")
+                    _time.sleep(3)
+
+                core.execute_remote("pkill -f airodump-ng", True, timeout=10)
+
+                _, all_csv, _ = core.execute_remote(f"cat {prefix}-*.csv 2>/dev/null", timeout=15)
+                fresh = core.parse_airodump_csv(all_csv or "")
+                if fresh:
+                    for item in fresh:
+                        item["clients"] = str(core.count_clients(all_csv or "", item["bssid"]))
+                    existing = {n["bssid"]: n for n in core.wifi_networks}
+                    for item in fresh:
+                        if item["bssid"] in existing:
+                            existing[item["bssid"]]["clients"] = item["clients"]
+                            existing[item["bssid"]]["signal"] = item["signal"]
+                        else:
+                            core.wifi_networks.append(item)
+                            existing[item["bssid"]] = item
+
+                # 诊断日志：扫到哪些信道
+                try:
+                    if fresh:
+                        chans = sorted(set(int(n.get("channel", 0)) for n in fresh if str(n.get("channel", "")).isdigit()))
+                        self.push_log(f"[扫描] {band_label} 完成: 信道{chans}, 本次{len(fresh)}个, 累计{len(core.wifi_networks)}个")
+                except Exception:
+                    pass
 
                 # 所有轮次完成（不再自动补抓，改成用户手动点按钮）
                 nets = list(core.wifi_networks)

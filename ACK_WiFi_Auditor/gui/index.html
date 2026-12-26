@@ -196,21 +196,25 @@ tr:hover td { background: var(--bg); }
         <div class="card">
             <h3>扫描模式</h3>
             <div class="row">
-                <button class="btn btn-secondary" onclick="confirmScan('quick')">快速 25s</button>
-                <button class="btn btn-secondary" onclick="confirmScan('standard')">标准 45s</button>
-                <button class="btn btn-secondary" onclick="confirmScan('deep')">深度 ~70s</button>
-                <button class="btn btn-secondary" onclick="confirmScan('active')">主动探测</button>
+                <button class="btn btn-primary" onclick="confirmScan('passive_low')">被动低频</button>
+                <button class="btn btn-primary" onclick="confirmScan('passive_high')">被动高频</button>
+                <button class="btn btn-primary" onclick="confirmScan('active_low')">主动低频</button>
+                <button class="btn btn-primary" onclick="confirmScan('active_high')">主动高频</button>
+                <input type="number" id="scan-duration" value="60" min="10" max="300" style="width:70px;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+                <span style="font-size:12px;color:var(--text-2)">秒</span>
                 <button class="btn btn-danger" onclick="clearScan()">清空列表</button>
                 <button class="btn btn-danger" id="btn-stop-scan" style="display:none" onclick="stopScan()">停止扫描</button>
             </div>
             <div class="row" style="font-size:11px;color:var(--text-2)">
-                <span class="tooltip">快速<span class="tip">2.4G+5G 混扫 40 秒，信道轮跳快但每个信道驻留短，弱信号 AP 可能漏。</span></span>
+                <span class="tooltip">被动低频<span class="tip">airodump-ng 监听 2.4G+低5G(36-48)，40 秒。</span></span>
                 <span style="margin:0 6px">·</span>
-                <span class="tooltip">标准<span class="tip">2.4G+5G 混扫 60 秒，平衡速度与覆盖率，推荐日常用。</span></span>
+                <span class="tooltip">被动高频<span class="tip">airodump-ng 监听高5G(149-165)，15 秒。</span></span>
                 <span style="margin:0 6px">·</span>
-                <span class="tooltip">深度<span class="tip">分频段各扫一轮（先 2.4G 30s 再 5G 30s），合并结果，覆盖最全但约 60 秒。</span></span>
+                <span class="tooltip">主动低频<span class="tip">iw dev scan 主动探测 2.4G+低5G，AP 立即回应。</span></span>
                 <span style="margin:0 6px">·</span>
-                <span class="tooltip">主动探测<span class="tip">和手机/电脑同原理：临时退出监听，用 iw dev scan 主动发探测请求，AP 立即回应，列表最准。</span></span>
+                <span class="tooltip">主动高频<span class="tip">iw dev scan 主动探测高5G(149-165)。</span></span>
+                <span style="margin:0 6px">·</span>
+                <span>多次扫描结果自动合并（按 BSSID 去重），不清空。</span>
             </div>
             <div class="progress-wrap" id="scan-progress">
                 <div class="progress-text" id="scan-progress-text">扫描中...</div>
@@ -347,8 +351,9 @@ function disconnectKali() {
 
 // ---- 扫描（带确认弹窗） ----
 function confirmScan(mode) {
-    const names = {quick:'快速(25s)', standard:'标准(45s)', deep:'深度(~70s)', active:'主动探测'};
-    myConfirm(`确认开始【${names[mode]}】扫描？`, () => scanWifi(mode));
+    const names = {passive_low:'被动低频', passive_high:'被动高频', active_low:'主动低频', active_high:'主动高频'};
+    const dur = parseInt($('scan-duration').value) || 60;
+    myConfirm(`确认开始【${names[mode]}】扫描？时长 ${dur} 秒`, () => scanWifi(mode, dur));
 }
 function handleBusy(r) {
     if (typeof r === 'string' && r.startsWith('busy:')) {
@@ -358,13 +363,13 @@ function handleBusy(r) {
     }
     return false;
 }
-function scanWifi(mode) {
+function scanWifi(mode, duration) {
     const btns = document.querySelectorAll('#page-scan .row:first-of-type .btn:not(#btn-stop-scan)');
     btns.forEach(b => b.disabled = true);
     $('scan-progress').classList.add('show');
     // 打开日志窗口
     window.pywebview.api.open_log_window('扫描日志');
-    window.pywebview.api.scan_wifi(mode).then(r => {
+    window.pywebview.api.scan_wifi(mode, duration).then(r => {
         if (handleBusy(r)) {
             $('scan-progress').classList.remove('show');
             btns.forEach(b => b.disabled = false);
