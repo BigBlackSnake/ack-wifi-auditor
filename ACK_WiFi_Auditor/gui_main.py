@@ -98,8 +98,18 @@ class Api:
                 set_state("connect", progress=f"发现 Kali：{host}，正在 SSH 登录...")
                 ok, info = core.gui_connect(host)
                 if ok:
+                    # 连接成功后自动跑环境诊断，把结果推到日志（定位版本差异问题）
+                    diag = ""
+                    try:
+                        set_state("connect", progress=f"已连接 {host}，正在诊断 Kali 环境...")
+                        diag = core.diagnose_kali()
+                        for line in diag.splitlines():
+                            self.push_log(line)
+                    except Exception as de:
+                        diag = f"诊断异常：{de}"
                     set_state("connect", running=False, done=True, ok=True,
-                              message=f"[成功] 已连接 {host}\n{info}", progress="连接成功")
+                              message=f"[成功] 已连接 {host}\n{info}\n\n--- 环境诊断 ---\n{diag}",
+                              progress="连接成功")
                 else:
                     set_state("connect", running=False, done=True, ok=False,
                               message=f"SSH 登录失败（{host}）：{info}", progress="登录失败")
@@ -121,8 +131,17 @@ class Api:
             try:
                 ok, info = core.gui_connect(ip)
                 if ok:
+                    diag = ""
+                    try:
+                        set_state("connect", progress=f"已连接 {ip}，正在诊断 Kali 环境...")
+                        diag = core.diagnose_kali()
+                        for line in diag.splitlines():
+                            self.push_log(line)
+                    except Exception as de:
+                        diag = f"诊断异常：{de}"
                     set_state("connect", running=False, done=True, ok=True,
-                              message=f"[成功] 已连接 {ip}\n{info}", progress="连接成功")
+                              message=f"[成功] 已连接 {ip}\n{info}\n\n--- 环境诊断 ---\n{diag}",
+                              progress="连接成功")
                 else:
                     set_state("connect", running=False, done=True, ok=False,
                               message=f"连接失败：{ip}\n{info}", progress="连接失败")

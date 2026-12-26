@@ -2950,6 +2950,54 @@ def gui_connect(host):
         return False, str(e)
 
 
+def diagnose_kali():
+    """连接后自动诊断远端 Kali 环境，返回可读报告。
+
+    不同 Kali 版本（内核 6.x / aircrack 版本 / 网卡驱动）差异很大，
+    把关键信息全部暴露出来，方便定位"扫描/deauth 没效果"的根因。
+    """
+    if not ssh_connected:
+        return "尚未连接 Kali。"
+
+    lines = []
+
+    def run(cmd, sudo=False):
+        rc, out, err = execute_remote(cmd, sudo, timeout=15)
+        return (out or "") + (err or "")
+
+    # 1. 系统版本
+    lines.append("=== 系统 ===")
+    lines.append(run("uname -a"))
+    lines.append(run("cat /etc/os-release 2>/dev/null | grep -E 'PRETTY_NAME|VERSION='"))
+
+    # 2. sudo 是否可用（这是 deauth/扫描能否提权的关键）
+    lines.append("=== sudo 测试 ===")
+    sudo_test = run("sudo -S -p '' whoami", True)
+    lines.append(f"sudo whoami -> {sudo_test.strip() or '(无输出)'}")
+
+    # 3. 无线网卡列表（iw dev）
+    lines.append("=== 无线网卡 (iw dev) ===")
+    lines.append(run("iw dev 2>&1"))
+
+    # 4. aircrack-ng 工具是否齐全
+    lines.append("=== aircrack-ng 工具 ===")
+    for tool in ["airmon-ng", "airodump-ng", "aireplay-ng", "aireplay-ng"]:
+        path = run(f"which {tool} 2>&1").strip()
+        ver = run(f"{tool} --version 2>&1 | head -1").strip()
+        lines.append(f"{tool}: {path or '未安装'} | {ver}")
+
+    # 5. airmon-ng check（看有没有干扰进程）
+    lines.append("=== airmon-ng check ===")
+    lines.append(run("airmon-ng check 2>&1 | head -20", True))
+
+    # 6. 监听网卡是否已存在
+    lines.append("=== 监听模式检测 ===")
+    mon = detect_monitor_interface()
+    lines.append(f"当前监听网卡: {mon or '无'}")
+
+    return "\n".join(lines).strip()
+
+
 def quick_scan_gui():
     """GUI 版扫描：自动用标准监听模式，返回网络列表（不弹 input）。"""
     global wifi_networks
