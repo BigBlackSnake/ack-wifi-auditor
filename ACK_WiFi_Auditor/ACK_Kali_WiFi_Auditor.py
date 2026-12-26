@@ -1264,19 +1264,64 @@ def show_wifi_list():
 # 一键准备：网卡 -> 监听 -> 扫描 -> 选目标 -> 授权
 # =====================================================
 
-def lock_channel(channel):
-    """把监听网卡锁定到目标信道，deauth / 抓包必须同信道。"""
+def lock_channel(channel, verify=True, retries=3):
+    """把监听网卡锁定到目标信道，deauth / 抓包必须同信道。
+
+    不同网卡/驱动对 `iw set channel` 的响应不一致，有些会静默失败
+    或被驱动改回原信道。这里下发后必须回读实际信道，一致才算成功；
+    不一致时重试，全部失败才返回 False。
+    """
 
     if not monitor_interface:
         return False
 
-    rc, out = remote_root(f"iw dev {monitor_interface} set channel {channel}")
+    channel = str(channel).strip()
+    mon = monitor_interface
 
-    if rc != 0:
+    for attempt in range(1, max(1, int(retries)) + 1):
+        rc, out = remote_root(f"iw dev {mon} set channel {channel}")
+
+        if verify:
+            rc2, actual = remote_root(
+                f"iw dev {mon} info 2>&1 | grep -oE 'channel [0-9]+' | head -1"
+            )
+            m = re.search(r"channel\s+(\d+)", actual or "")
+            actual_ch = m.group(1) if m else ""
+
+            if actual_ch == channel:
+                return True
+
+            print(f"  [警告] 第 {attempt}/{retries} 次锁信道 {channel} 未生效"
+                  f"（实际: {actual_ch or '未知'}），重试中...")
+            remote_root(f"iw dev {mon} set channel 1 2>/dev/null")
+            time.sleep(1)
+            continue
+
+        if rc == 0:
+            return True
+
         print(f"  [警告] 锁定信道 {channel} 失败：{out.strip()[:120]}")
+        time.sleep(1)
+
+    return False
+
+
+def ensure_work_dir():
+    """确保 Kali 端工作目录存在。
+
+    WORK_DIR 默认在 /tmp 下，Kali 重启后会被清空。
+    原程序只在 SSH 连接成功那一刻建目录，之后重启就会 fopen failed。
+    这里改成幂等函数，任何远程写文件前都可以安全调用。
+    """
+
+    if not ssh_connected:
         return False
 
-    return True
+    rc, out, err = execute_remote(
+        f"mkdir -p {WORK_DIR}/logs {WORK_DIR}/hs {WORK_DIR}/pmkid {WORK_DIR}/evil",
+        True, timeout=15
+    )
+    return rc == 0
 
 
 def auto_select_adapter():
