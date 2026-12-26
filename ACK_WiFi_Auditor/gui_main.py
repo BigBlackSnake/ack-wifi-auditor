@@ -448,6 +448,7 @@ class Api:
 
         set_state("handshake", running=True, done=False, ok=False, message="", progress="启动抓包...",
                   log="")
+        stop_flags["handshake"] = False
 
         def worker():
             try:
@@ -527,13 +528,19 @@ class Api:
                     __import__('time').sleep(2)
 
                 # 停止抓包
-                core.execute_remote(f"kill {pid} 2>/dev/null; pkill -f airodump-ng 2>/dev/null", True, timeout=10)
+                stopped = stop_flags.get("handshake", False)
+                core.execute_remote(f"kill {pid} 2>/dev/null; pkill -9 -f airodump-ng 2>/dev/null; pkill -9 -f aireplay-ng 2>/dev/null", True, timeout=10)
 
                 # 检查结果
                 _, cap_final, _ = core.execute_remote(f"ls -la {cap_prefix}-* 2>&1", timeout=5)
-                set_state("handshake", running=False, done=True, ok=True,
-                          message=f"抓包结束。\n\n--- 文件 ---\n{cap_final}\n\n--- 日志 ---\n{log_tail or ''}",
-                          progress="完成")
+                if stopped:
+                    set_state("handshake", running=False, done=True, ok=True,
+                              message=f"已手动停止抓包。\n\n--- 文件 ---\n{cap_final}\n\n--- 日志 ---\n{log_tail or ''}",
+                              progress="已停止")
+                else:
+                    set_state("handshake", running=False, done=True, ok=True,
+                              message=f"抓包结束。\n\n--- 文件 ---\n{cap_final}\n\n--- 日志 ---\n{log_tail or ''}",
+                              progress="完成")
             except Exception as e:
                 import traceback
                 set_state("handshake", running=False, done=True, ok=False,
