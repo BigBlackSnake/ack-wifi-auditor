@@ -149,7 +149,7 @@ tr:hover td { background: var(--bg); }
 <div class="sidebar">
     <div class="logo">
         <h1>ACK WiFi</h1>
-        <p>Kali Auditor v1.1.0</p>
+        <p>Kali Auditor v1.2.0</p>
     </div>
     <div class="nav-group">工作区</div>
     <div class="nav-item active" onclick="show(event,'connect')"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6H8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/><path d="M2 12h6v2H2z"/></svg>连接 Kali</div>
@@ -292,6 +292,30 @@ tr:hover td { background: var(--bg); }
 <script>
 const $ = id => document.getElementById(id);
 let connectTimer = null, scanTimer = null;
+
+// === 启动免责声明 ===
+(function showDisclaimer() {
+    if (localStorage.getItem('ack_disclaimer_accepted')) return;
+    const dlg = document.createElement('div');
+    dlg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    dlg.innerHTML = `
+        <div style="background:#fff;border-radius:12px;padding:28px;max-width:520px;box-shadow:0 8px 32px rgba(0,0,0,0.2);font-family:system-ui;">
+            <h2 style="margin:0 0 12px;color:#dc2626;">⚠️ 法律免责声明</h2>
+            <div style="font-size:14px;line-height:1.7;color:#333;max-height:300px;overflow-y:auto;">
+                <p><b>本软件仅供网络安全学习、教学研究和授权渗透测试使用。</b></p>
+                <p>使用本工具对任何网络进行扫描、攻击、破解前，<b>必须获得网络所有者的书面授权</b>。</p>
+                <p>未经授权扫描、入侵他人网络属于违法行为，违反《网络安全法》《刑法》第285/286条。</p>
+                <p>作者不对任何滥用行为承担法律责任。</p>
+                <p>使用者需自行承担因使用本工具产生的一切法律后果。</p>
+            </div>
+            <button id="ack-accept" style="margin-top:20px;width:100%;padding:10px;background:#dc2626;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">我已阅读并同意</button>
+        </div>`;
+    document.body.appendChild(dlg);
+    $('ack-accept').onclick = () => {
+        localStorage.setItem('ack_disclaimer_accepted', '1');
+        dlg.remove();
+    };
+})();
 
 function show(e, page) {
     document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
