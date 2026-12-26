@@ -378,6 +378,7 @@ class Api:
 
         set_state("deauth", running=True, done=False, ok=False, message="", progress="启动 deauth...",
                   log="")
+        stop_flags["deauth"] = False
 
         def worker():
             try:

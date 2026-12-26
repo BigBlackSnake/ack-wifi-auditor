@@ -290,7 +290,12 @@ def require_authorized():
 # =====================================================
 
 def detect_vmnet_subnet():
-    """读取 Windows 上 VMware VMnet8 (NAT) 网卡的本机 IP，推导 Kali 网段。"""
+    """自动探测本机所有虚拟网卡网段（VMware / VirtualBox / Hyper-V）。
+
+    返回所有候选网段列表，不再只认 VMnet8。
+    兼容不同用户的 VMware 网段（192.168.199.x / 192.168.88.x / 10.x 等）
+    以及 VirtualBox（vboxnet0 / VirtualBox Host-Only Network）。
+    """
 
     import subprocess
 
@@ -300,44 +305,61 @@ def detect_vmnet_subnet():
         )
     except Exception as exc:
         print(f"  [调试] ipconfig 读取失败：{exc}")
-        return None
+        return []
 
     out_lines = out.splitlines()
+    subnets = []
+
+    # 虚拟网卡关键字（兼容中英文）
+    vm_keywords = ["VMnet", "VirtualBox", "vboxnet", "Hyper-V", "Host-Only", "NAT"]
 
     for i, line in enumerate(out_lines):
-
-        # 网卡标题行，如：以太网适配器 VMware Network Adapter VMnet8:
-        if "VMnet8" in line:
-
-            # 从标题往下找 IPv4（标题后几行内会给出本机 IP）
+        upper = line.upper()
+        if any(k.upper() in upper for k in vm_keywords):
+            # 从标题往下找 IPv4
             for j in range(i, min(i + 10, len(out_lines))):
-
                 m = re.search(
                     r"IPv4[^\d]*(\d+)\.(\d+)\.(\d+)\.(\d+)",
                     out_lines[j]
                 )
                 if m:
                     a, b, c, _ = m.groups()
-                    return f"{a}.{b}.{c}"
+                    subnet = f"{a}.{b}.{c}"
+                    if subnet not in subnets:
+                        subnets.append(subnet)
+                    break
 
-    return None
+    # 如果没找到虚拟网卡，回退：用所有网卡的网段（私网范围）
+    if not subnets:
+        for line in out_lines:
+            m = re.search(
+                r"IPv4[^\d]*(\d+)\.(\d+)\.(\d+)\.(\d+)",
+                line
+            )
+            if m:
+                a, b, c, _ = m.groups()
+                subnet = f"{a}.{b}.{c}"
+                if a in ("192", "10", "172") and subnet not in subnets:
+                    subnets.append(subnet)
+
+    return subnets
 
 
 def discover_kali_host():
-    """自动探测本机 VMware 网段内运行着 SSH 的 Kali 虚拟机。"""
+    """自动探测本机所有虚拟网卡网段内运行着 SSH 的 Kali 虚拟机。"""
 
     import socket
     from concurrent.futures import ThreadPoolExecutor
 
-    subnet = detect_vmnet_subnet()
+    subnets = detect_vmnet_subnet()
 
-    if not subnet:
-        print("  未检测到 VMware VMnet8 网卡网段。")
-        print("  请确认 Kali 已用 NAT 模式开机。")
+    if not subnets:
+        print("  未检测到任何虚拟网卡网段。")
+        print("  请确认 Kali 已用 NAT / 桥接模式开机。")
         return None
 
-    print(f"  检测到 VMware 网段：{subnet}.x")
-    print("  正在自动扫描该网段内的 Kali（22 端口）...")
+    print(f"  检测到候选网段：{', '.join(s + '.x' for s in subnets)}")
+    print("  正在自动扫描这些网段内的 Kali（22 端口）...")
 
     # 一步到位：扫到 22 端口的同时直接试 kali/kali 登录
     found = []
@@ -371,7 +393,10 @@ def discover_kali_host():
 
         return None
 
-    candidates = [f"{subnet}.{i}" for i in range(1, 255)]
+    # 把所有候选网段合并成一个 IP 列表
+    candidates = []
+    for subnet in subnets:
+        candidates.extend([f"{subnet}.{i}" for i in range(1, 255)])
 
     with ThreadPoolExecutor(max_workers=32) as pool:
         for result in pool.map(probe, candidates):
@@ -379,7 +404,7 @@ def discover_kali_host():
                 found.append(result)
 
     if not found:
-        print("  该网段没有用 kali/kali 登录成功的主机。")
+        print("  所有候选网段都没找到用 kali/kali 登录成功的主机。")
         return None
 
     print(f"  已识别 Kali：{found[0]}")
