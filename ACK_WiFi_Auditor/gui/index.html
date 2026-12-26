@@ -149,7 +149,7 @@ tr:hover td { background: var(--bg); }
 <div class="sidebar">
     <div class="logo">
         <h1>ACK WiFi</h1>
-        <p>Kali Auditor v1.0</p>
+        <p>Kali Auditor v1.1.0</p>
     </div>
     <div class="nav-group">工作区</div>
     <div class="nav-item active" onclick="show(event,'connect')"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6H8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/><path d="M2 12h6v2H2z"/></svg>连接 Kali</div>
@@ -652,6 +652,52 @@ function pollHandshake() {
             clearInterval(hsTimer); hsTimer = null;
             window.pywebview.api.push_log('[抓包] 完成: ' + (s.message || ''));
             $('attack-log-content').textContent = s.message || '完成';
+            // 抓包完成后显示导出+破解按钮
+            showHandshakeActions();
+        }
+    });
+}
+
+// 抓包完成后显示导出.cap + 破解按钮
+function showHandshakeActions() {
+    let box = $('attack-log');
+    if (!box) return;
+    // 移除旧的按钮行
+    let old = $('hs-actions');
+    if (old) old.remove();
+    let row = document.createElement('div');
+    row.id = 'hs-actions';
+    row.style.cssText = 'margin-top:8px;display:flex;gap:8px';
+    row.innerHTML = `
+        <button class="btn btn-primary" onclick="exportHandshakeCap()">导出 .cap 文件</button>
+        <button class="btn btn-secondary" onclick="crackHandshake()">字典破解 (rockyou)</button>
+        <span id="hs-result" style="font-size:13px;color:var(--text-2);align-self:center"></span>
+    `;
+    box.appendChild(row);
+}
+
+// 导出 .cap 文件（后端弹原生保存对话框）
+function exportHandshakeCap() {
+    $('hs-result').textContent = '正在弹出保存对话框...';
+    window.pywebview.api.get_handshake_cap_data().then(r => {
+        if (r.cancelled) { $('hs-result').textContent = '已取消'; return; }
+        if (!r.ok) { $('hs-result').textContent = '导出失败: ' + (r.error || ''); return; }
+        $('hs-result').innerHTML = '<b style="color:#16a34a">已保存到: ' + r.path + '</b>';
+        window.pywebview.api.push_log('[导出] .cap 已保存到: ' + r.path);
+    });
+}
+
+// 字典破解
+function crackHandshake() {
+    $('hs-result').textContent = '破解中...(可能需要1-2分钟)';
+    window.pywebview.api.crack_handshake().then(r => {
+        if (!r.ok) { $('hs-result').textContent = '破解失败: ' + (r.error||''); return; }
+        if (r.cracked) {
+            $('hs-result').innerHTML = '<b style="color:#16a34a">密码: ' + r.password + '</b>';
+            window.pywebview.api.push_log('[破解] 成功! 密码: ' + r.password);
+        } else {
+            $('hs-result').textContent = '字典未命中，试试更大的字典';
+            window.pywebview.api.push_log('[破解] 字典未命中');
         }
     });
 }
