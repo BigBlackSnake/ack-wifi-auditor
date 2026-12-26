@@ -31,44 +31,84 @@ body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; ba
 <body>
 <div class="header">
   <h1 style="display:flex;align-items:center"><svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px;margin-right:8px"><path d="M20 2H4a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 15H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2z"/></svg>任务实时日志</h1>
-  <span class="status" id="status-text">空闲</span>
+  <span class="status" id="status-text">等待连接...</span>
 </div>
 <div class="log-box" id="log-box">
-  <div class="log-line info">等待任务启动...</div>
+  <div class="log-line info">正在连接后端...</div>
 </div>
 <div class="footer">
   <button class="btn" onclick="clearLog()">清空日志</button>
   <button class="btn btn-primary" onclick="copyLog()">复制全部</button>
 </div>
 <script>
-let logLines = [];
-function appendLog(text) {
-    if (!text) return;
-    const box = document.getElementById('log-box');
-    const now = new Date();
-    const ts = now.toTimeString().slice(0,8);
-    const line = document.createElement('div');
-    line.className = 'log-line ' + (text.includes('完成') || text.includes('成功') ? 'ok' : text.includes('异常') || text.includes('失败') ? 'err' : text.includes('已持续') || text.includes('发送') ? 'progress' : 'info');
-    line.innerHTML = '<span class="time">' + ts + '</span>' + escapeHtml(text);
-    box.appendChild(line);
-    box.scrollTop = box.scrollHeight;
-    logLines.push(text);
+let lastIdx = 0;
+let allLines = [];
+
+function classify(text) {
+    if (text.includes('完成') || text.includes('成功')) return 'ok';
+    if (text.includes('异常') || text.includes('失败') || text.includes('错误')) return 'err';
+    if (text.includes('已持续') || text.includes('发送') || text.includes('锁信道') || text.includes('扫描') || text.includes('补抓')) return 'progress';
+    return 'info';
 }
+
 function escapeHtml(s) {
     return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
-function clearLog() {
-    document.getElementById('log-box').innerHTML = '<div class="log-line info">日志已清空</div>';
-    logLines = [];
+
+function appendLine(text) {
+    const box = document.getElementById('log-box');
+    const div = document.createElement('div');
+    div.className = 'log-line ' + classify(text);
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    allLines.push(text);
 }
+
+function pollLog() {
+    if (!window.pywebview || !window.pywebview.api) {
+        setTimeout(pollLog, 500);
+        return;
+    }
+    window.pywebview.api.get_log_since(lastIdx).then(r => {
+        document.getElementById('status-text').textContent = '运行中 · ' + r.idx + ' 行';
+        if (r.lines && r.lines.length) {
+            const box = document.getElementById('log-box');
+            // 第一次连接时清空"正在连接"占位
+            if (lastIdx === 0) box.innerHTML = '';
+            r.lines.forEach(line => appendLine(line));
+            lastIdx = r.idx;
+        }
+    }).catch(() => {});
+}
+
+function clearLog() {
+    window.pywebview.api.clear_log();
+    lastIdx = 0;
+    allLines = [];
+    document.getElementById('log-box').innerHTML = '<div class="log-line info">日志已清空</div>';
+}
+
 function copyLog() {
-    navigator.clipboard.writeText(logLines.join('\n')).then(() => {
-        alert('已复制 ' + logLines.length + ' 行日志');
+    navigator.clipboard.writeText(allLines.join('\n')).then(() => {
+        appendLine('[系统] 已复制 ' + allLines.length + ' 行日志');
     });
 }
-function setStatus(s) {
-    document.getElementById('status-text').textContent = s;
-}
+
+// 等 pywebview 就绪后开始轮询
+window.addEventListener('pywebviewready', () => {
+    document.getElementById('log-box').innerHTML = '';
+    pollLog();
+    setInterval(pollLog, 800);
+});
+// 兜底：如果 pywebviewready 没触发，2 秒后强制启动
+setTimeout(() => {
+    if (window.pywebview && window.pywebview.api) {
+        document.getElementById('log-box').innerHTML = '';
+        pollLog();
+        setInterval(pollLog, 800);
+    }
+}, 2000);
 </script>
 </body>
 </html>

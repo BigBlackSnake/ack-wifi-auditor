@@ -149,7 +149,7 @@ tr:hover td { background: var(--bg); }
 <div class="sidebar">
     <div class="logo">
         <h1>ACK WiFi</h1>
-        <p>Kali Auditor v6.0</p>
+        <p>Kali Auditor v1.0</p>
     </div>
     <div class="nav-group">工作区</div>
     <div class="nav-item active" onclick="show(event,'connect')"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6H8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/><path d="M2 12h6v2H2z"/></svg>连接 Kali</div>
@@ -158,6 +158,7 @@ tr:hover td { background: var(--bg); }
     <div class="nav-item" onclick="show(event,'wifite')"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm0-14a6 6 0 1 0 6 6 6 6 0 0 0-6-6zm0 10a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"/></svg>wifite2 全自动</div>
     <div class="nav-group">结果</div>
     <div class="nav-item" onclick="show(event,'capture')"><svg class="ico" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 4v2h10V7H7zm0 4v2h10v-2H7zm0 4v2h7v-2H7z"/></svg>捕获结果</div>
+    <div class="nav-item" onclick="openLogWindow()"><svg class="ico" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14H7v-7h3v7zm5 0h-3v-4h3v4z"/></svg>实时日志</div>
 </div>
 
 <div class="main">
@@ -173,7 +174,7 @@ tr:hover td { background: var(--bg); }
             <div class="row">
                 <button class="btn" id="btn-auto" onclick="connectAuto()">自动探测并连接</button>
                 <span class="tooltip" style="font-size:11px;color:var(--text-2)">Ⓟ
-                    <span class="tip">自动识别本机 VMware 网段（VMnet8），并行扫描 22 端口，用 kali/kali 实测登录。全程后台运行，不卡窗口。</span>
+                    <span class="tip">自动识别本机 VMware 网段（VMnet8），并行扫描 22 端口，用 kali/kali 实测登录。</span>
                 </span>
             </div>
             <div class="divider"></div>
@@ -200,13 +201,14 @@ tr:hover td { background: var(--bg); }
                 <button class="btn btn-secondary" onclick="confirmScan('deep')">深度 ~70s</button>
                 <button class="btn btn-secondary" onclick="confirmScan('active')">主动探测</button>
                 <button class="btn btn-danger" onclick="clearScan()">清空列表</button>
+                <button class="btn btn-danger" id="btn-stop-scan" style="display:none" onclick="stopScan()">停止扫描</button>
             </div>
             <div class="row" style="font-size:11px;color:var(--text-2)">
-                <span class="tooltip">快速<span class="tip">2.4G+5G 混扫 25 秒，信道轮跳快但每个信道驻留短，弱信号 AP 可能漏。</span></span>
+                <span class="tooltip">快速<span class="tip">2.4G+5G 混扫 40 秒，信道轮跳快但每个信道驻留短，弱信号 AP 可能漏。</span></span>
                 <span style="margin:0 6px">·</span>
-                <span class="tooltip">标准<span class="tip">2.4G+5G 混扫 45 秒，平衡速度与覆盖率，推荐日常用。</span></span>
+                <span class="tooltip">标准<span class="tip">2.4G+5G 混扫 60 秒，平衡速度与覆盖率，推荐日常用。</span></span>
                 <span style="margin:0 6px">·</span>
-                <span class="tooltip">深度<span class="tip">分频段各扫一轮（先 2.4G 30s 再 5G 40s），合并结果，覆盖最全但约 70 秒。</span></span>
+                <span class="tooltip">深度<span class="tip">分频段各扫一轮（先 2.4G 30s 再 5G 30s），合并结果，覆盖最全但约 60 秒。</span></span>
                 <span style="margin:0 6px">·</span>
                 <span class="tooltip">主动探测<span class="tip">和手机/电脑同原理：临时退出监听，用 iw dev scan 主动发探测请求，AP 立即回应，列表最准。</span></span>
             </div>
@@ -217,12 +219,18 @@ tr:hover td { background: var(--bg); }
         </div>
         <div class="card">
             <h3>附近 Wi-Fi <span id="scan-count" style="font-weight:400;color:var(--text-3);font-size:11px"></span>
-                <button class="btn btn-secondary" style="float:right;padding:4px 12px;font-size:11px" onclick="exportScan(this)">⬇ 导出 CSV</button>
+                <button class="btn btn-danger" id="btn-stop-grab" style="display:none;float:right;padding:4px 12px;font-size:11px;margin-left:6px" onclick="stopGrab()">停止补抓</button>
+                <button class="btn btn-secondary" style="float:right;padding:4px 12px;font-size:11px;margin-left:6px" onclick="grabAllClients(this)">补抓客户端</button>
+                <button class="btn btn-secondary" style="float:right;padding:4px 12px;font-size:11px" onclick="exportScan(this)">导出 CSV</button>
             </h3>
-            <table>
-                <thead><tr><th>SSID</th><th>频段</th><th>信道</th><th>信号</th><th>加密</th></tr></thead>
-                <tbody id="wifi-list"><tr><td colspan="5" style="color:var(--text-3)">点击上方扫描按钮</td></tr></tbody>
+            <table style="font-size:13px">
+                <thead><tr><th style="width:30px"><input type="checkbox" id="check-all" onchange="toggleAll(this)"></th><th>SSID</th><th>频段</th><th>信道</th><th>信号</th><th>加密</th><th>客户端</th></tr></thead>
+                <tbody id="wifi-list"><tr><td colspan="7" style="color:var(--text-3)">点击上方扫描按钮</td></tr></tbody>
             </table>
+            <div id="grab-progress" class="progress" style="display:none;margin-top:10px">
+                <div class="progress-bar" id="grab-progress-bar" style="width:0%"></div>
+                <span id="grab-progress-text" style="margin-left:10px;font-size:12px"></span>
+            </div>
         </div>
         <!-- 攻击实时日志 -->
         <div class="card" id="attack-log" style="display:none;margin-top:16px">
@@ -345,7 +353,7 @@ function handleBusy(r) {
     return false;
 }
 function scanWifi(mode) {
-    const btns = document.querySelectorAll('#page-scan .row:first-of-type .btn');
+    const btns = document.querySelectorAll('#page-scan .row:first-of-type .btn:not(#btn-stop-scan)');
     btns.forEach(b => b.disabled = true);
     $('scan-progress').classList.add('show');
     // 打开日志窗口
@@ -359,7 +367,7 @@ function scanWifi(mode) {
         if (r === 'not_connected') {
             $('scan-progress').classList.remove('show');
             btns.forEach(b => b.disabled = false);
-            $('wifi-list').innerHTML = "<tr><td colspan='5' style='color:var(--red)'>请先连接 Kali</td></tr>";
+            $('wifi-list').innerHTML = "<tr><td colspan='7' style='color:var(--red)'>请先连接 Kali</td></tr>";
         } else {
             scanTimer = setInterval(pollScan, 500);
         }
@@ -368,6 +376,8 @@ function scanWifi(mode) {
 function pollScan() {
     window.pywebview.api.get_scan_state().then(s => {
         $('scan-progress-text').textContent = s.progress || '扫描中...';
+        // 扫描中显示停止按钮，完成后隐藏
+        $('btn-stop-scan').style.display = s.running ? '' : 'none';
         // 推日志到独立窗口
         if (s.progress && s.running) window.pywebview.api.push_log('[扫描] ' + s.progress);
         // 实时流式渲染：running 中也把当前已发现的网络渲染进表格
@@ -378,25 +388,89 @@ function pollScan() {
         if (s.done) {
             clearInterval(scanTimer); scanTimer = null;
             $('scan-progress').classList.remove('show');
-            document.querySelectorAll('#page-scan .row:first-of-type .btn').forEach(b => b.disabled = false);
+            $('btn-stop-scan').style.display = 'none';
+            document.querySelectorAll('#page-scan .row:first-of-type .btn:not(#btn-stop-scan)').forEach(b => b.disabled = false);
             window.pywebview.api.push_log('[扫描] ' + (s.ok ? '完成 ' + (s.progress||'') : '失败: ' + (s.message||'')));
             if (s.ok) {
                 // 用最终 rows 兜底（worker 已存）；否则沿用 live_rows
-                $('wifi-list').innerHTML = s.rows || s.live_rows || "<tr><td colspan='5' style='color:var(--text-3)'>未发现网络</td></tr>";
+                $('wifi-list').innerHTML = s.rows || s.live_rows || "<tr><td colspan='7' style='color:var(--text-3)'>未发现网络</td></tr>";
                 const m = (s.progress||'').match(/共 (\d+) 个/);
                 $('scan-count').textContent = m ? `（共 ${m[1]} 个）` : `（共 ${s.live_count} 个）`;
             } else {
-                $('wifi-list').innerHTML = "<tr><td colspan='5' style='color:var(--red)'>" + (s.message||'扫描失败') + "</td></tr>";
+                $('wifi-list').innerHTML = "<tr><td colspan='7' style='color:var(--red)'>" + (s.message||'扫描失败') + "</td></tr>";
                 $('scan-count').textContent = '';
             }
         }
     });
 }
+function stopScan() {
+    window.pywebview.api.stop_scan();
+    $('btn-stop-scan').style.display = 'none';
+}
 function clearScan() {
     window.pywebview.api.clear_scan().then(() => {
-        $('wifi-list').innerHTML = "<tr><td colspan='5' style='color:var(--text-3)'>列表已清空</td></tr>";
+        $('wifi-list').innerHTML = "<tr><td colspan='7' style='color:var(--text-3)'>列表已清空</td></tr>";
         $('scan-count').textContent = '';
     });
+}
+
+// ---- 补抓客户端 ----
+function toggleAll(master) {
+    document.querySelectorAll('.row-check').forEach(cb => cb.checked = master.checked);
+}
+function grabAllClients(btn) {
+    // 收集勾选的 BSSID
+    const checked = document.querySelectorAll('.row-check:checked');
+    const bssids = Array.from(checked).map(cb => cb.value);
+    if (bssids.length === 0) {
+        // 没勾选=补抓全部
+        myConfirm("没有勾选任何网络，补抓全部网络？", () => doGrabClients("all", btn));
+    } else if (bssids.length === 1) {
+        doGrabClients(bssids, btn);
+    } else {
+        myConfirm(`已勾选 ${bssids.length} 个网络，开始补抓？`, () => doGrabClients(bssids, btn));
+    }
+}
+function doGrabClients(bssids, btn) {
+    btn.textContent = "补抓中...";
+    $('grab-progress').style.display = 'block';
+    window.pywebview.api.open_log_window('补抓客户端日志');
+    window.pywebview.api.grab_clients(bssids).then(r => {
+        if (handleBusy(r)) { btn.textContent = "补抓客户端"; $('grab-progress').style.display = 'none'; return; }
+        grabTimer = setInterval(pollGrab, 1000);
+    });
+}
+let grabTimer = null;
+function pollGrab() {
+    window.pywebview.api.get_grab_state().then(s => {
+        if (s.progress) window.pywebview.api.push_log('[补抓] ' + s.progress);
+        $('grab-progress-text').textContent = s.progress || '';
+        $('btn-stop-grab').style.display = s.running ? '' : 'none';
+        // 更新进度条
+        const m = (s.progress||'').match(/\[(\d+)\/(\d+)\]/);
+        if (m) {
+            $('grab-progress-bar').style.width = (parseInt(m[1])/parseInt(m[2])*100) + '%';
+        }
+        // 实时刷新表格（补抓后客户端数变了）
+        window.pywebview.api.get_scan_state().then(ss => {
+            if (ss.live_rows) $('wifi-list').innerHTML = ss.live_rows;
+        });
+        if (s.done) {
+            clearInterval(grabTimer); grabTimer = null;
+            $('grab-progress').style.display = 'none';
+            $('btn-stop-grab').style.display = 'none';
+            const btn = document.querySelector('button[onclick*="grabAllClients"]');
+            if (btn) btn.textContent = "补抓客户端";
+            myAlert(s.message || '补抓完成');
+            window.pywebview.api.push_log('[补抓] 完成: ' + (s.message||''));
+        }
+    });
+}
+function stopGrab() {
+    window.pywebview.api.stop_grab();
+}
+function openLogWindow() {
+    window.pywebview.api.open_log_window('实时日志');
 }
 
 // ---- 点列表行 -> 选攻击手段 ----
@@ -427,14 +501,29 @@ function showAttackPanel(t) {
                 <div style="display:flex;gap:8px;flex-direction:column">
                     <input class="input" id="deauth-client" placeholder="客户端 MAC（留空=踢全部）" style="font-size:12px;width:100%;box-sizing:border-box">
                     <input class="input" id="deauth-dur" placeholder="持续秒数（0=一直踢）" value="0" style="font-size:12px;width:100%;box-sizing:border-box">
-                    <button class="modal-btn modal-btn-primary" style="width:100%" onclick="launchDeauth('${t.bssid}','${t.channel}')">启动 deauth</button>
+                    <div style="display:flex;gap:8px">
+                        <button class="modal-btn modal-btn-primary" style="flex:1" onclick="launchDeauth('${t.bssid}','${t.channel}')">启动 deauth</button>
+                        <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="stopDeauth()">停止</button>
+                    </div>
                 </div>
             </div>
 
             <!-- 抓握手包区 -->
-            <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px">
+            <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px">
                 <div style="font-weight:600;margin-bottom:10px;color:var(--brand)"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm0-14a6 6 0 1 0 6 6 6 6 0 0 0-6-6zm0 10a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"/></svg>抓握手包 + 字典爆破</div>
-                <button class="modal-btn modal-btn-secondary" style="width:100%" onclick="launchHandshake('${t.bssid}','${t.channel}')">启动抓包</button>
+                <div style="display:flex;gap:8px">
+                    <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="launchHandshake('${t.bssid}','${t.channel}')">启动抓包</button>
+                    <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="stopHandshake()">停止</button>
+                </div>
+            </div>
+
+            <!-- EvilTwin 钓鱼区 -->
+            <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px">
+                <div style="font-weight:600;margin-bottom:10px;color:var(--brand)"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Evil Twin 钓鱼热点</div>
+                <div style="display:flex;gap:8px">
+                    <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="launchEvilTwin('${t.ssid}','${t.bssid}','${t.channel}')">启动钓鱼</button>
+                    <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="stopEvilTwin()">停止</button>
+                </div>
             </div>
 
             <div class="modal-btns">
@@ -453,12 +542,56 @@ function launchDeauth(bssid, channel) {
         deauthTimer = setInterval(pollDeauth, 1000);
     });
 }
+function stopDeauth() {
+    window.pywebview.api.stop_deauth().then(() => {
+        window.pywebview.api.push_log('[deauth] 正在停止...');
+    });
+}
 function launchHandshake(bssid, channel) {
     document.getElementById('modal-overlay').classList.remove('show');
     window.pywebview.api.open_log_window('抓包日志');
     window.pywebview.api.start_handshake(bssid, channel).then(r => {
         if (handleBusy(r)) return;
         hsTimer = setInterval(pollHandshake, 1000);
+    });
+}
+function stopHandshake() {
+    window.pywebview.api.stop_handshake().then(() => {
+        window.pywebview.api.push_log('[抓包] 正在停止...');
+    });
+}
+let evilTimer = null;
+let lastEvilLog = '';
+function launchEvilTwin(ssid, bssid, channel) {
+    document.getElementById('modal-overlay').classList.remove('show');
+    window.pywebview.api.open_log_window('EvilTwin 日志');
+    window.pywebview.api.start_evil_twin(ssid, bssid, channel).then(r => {
+        if (handleBusy(r)) return;
+        evilTimer = setInterval(pollEvilTwin, 2000);
+    });
+}
+function stopEvilTwin() {
+    window.pywebview.api.stop_evil_twin().then(() => {
+        window.pywebview.api.push_log('[evil] 正在停止并清理...');
+    });
+}
+function pollEvilTwin() {
+    window.pywebview.api.get_evil_twin_state().then(s => {
+        if (s.progress) window.pywebview.api.push_log('[evil] ' + s.progress);
+        if (s.log && s.log !== lastEvilLog) {
+            window.pywebview.api.push_log(s.log);
+            lastEvilLog = s.log;
+        }
+        let box = $('attack-log');
+        if (!box) return;
+        box.style.display = 'block';
+        $('attack-log-text').textContent = s.progress || '运行中...';
+        $('attack-log-content').textContent = s.log || '';
+        if (s.done) {
+            clearInterval(evilTimer); evilTimer = null;
+            window.pywebview.api.push_log('[evil] 完成: ' + (s.message || ''));
+            $('attack-log-content').textContent = s.message || '完成';
+        }
     });
 }
 let deauthTimer = null;
@@ -554,37 +687,54 @@ function stopWifite() {
     $('wifite-progress-text').textContent = '正在停止并保存已采集数据...';
 }
 
-// ---- 导出（加载状态 + 结果反馈） ----
-function exportFeedback(btn, result) {
-    const orig = btn.textContent;
-    if (result === "no_data") { myAlert("没有可导出的数据"); return; }
-    if (result === "cancelled") { btn.textContent = orig; return; }
-    if (result === "not_connected") { myAlert("请先连接 Kali"); return; }
-    if (result.startsWith("ok:")) {
-        const parts = result.split(":");
-        const path = parts[1];
-        const count = parts[2] ? `（${parts[2]} 条）` : "";
-        btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>已导出';
-        setTimeout(() => btn.textContent = orig, 2500);
-        myAlert(`导出成功${count}\n${path}`);
-        return;
-    }
-    if (result.startsWith("error:")) {
-        btn.textContent = orig;
-        myAlert("导出失败：" + result.slice(6));
-    }
+// ---- 导出（前端 Blob 下载，浏览器弹保存对话框） ----
+function downloadFile(content, filename, mime) {
+    // 用 Blob + a[download] 触发浏览器保存对话框
+    const blob = new Blob(["\ufeff" + content], {type: mime || 'text/csv;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
 function exportScan(btn) {
     btn.textContent = "导出中...";
-    window.pywebview.api.export_scan_csv().then(r => exportFeedback(btn, r));
+    window.pywebview.api.get_scan_csv_data().then(data => {
+        if (data === "no_data") { myAlert("没有可导出的数据"); btn.textContent = "导出 CSV"; return; }
+        if (data === "not_connected") { myAlert("请先连接 Kali"); btn.textContent = "导出 CSV"; return; }
+        const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+        downloadFile(data, `wifi_scan_${ts}.csv`, 'text/csv;charset=utf-8');
+        btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>已导出';
+        setTimeout(() => btn.textContent = "导出 CSV", 3000);
+    });
 }
+
 function exportCapture(btn) {
     btn.textContent = "导出中...";
-    window.pywebview.api.export_capture_csv().then(r => exportFeedback(btn, r));
+    window.pywebview.api.get_capture_csv_data().then(data => {
+        if (data === "no_data") { myAlert("没有可导出的凭证"); btn.textContent = "导出 CSV"; return; }
+        if (data === "not_connected") { myAlert("请先连接 Kali"); btn.textContent = "导出 CSV"; return; }
+        const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+        downloadFile(data, `evil_twin_creds_${ts}.csv`, 'text/csv;charset=utf-8');
+        btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>已导出';
+        setTimeout(() => btn.textContent = "导出 CSV", 3000);
+    });
 }
+
 function exportWifite(btn) {
     btn.textContent = "导出中...";
-    window.pywebview.api.export_wifite_json().then(r => exportFeedback(btn, r));
+    window.pywebview.api.get_wifite_json_data().then(data => {
+        if (data === "no_data") { myAlert("没有破解结果"); btn.textContent = "导出 JSON"; return; }
+        if (data === "not_connected") { myAlert("请先连接 Kali"); btn.textContent = "导出 JSON"; return; }
+        const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+        downloadFile(data, `wifite_cracked_${ts}.json`, 'application/json');
+        btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>已导出';
+        setTimeout(() => btn.textContent = "导出 JSON", 3000);
+    });
 }
 
 // ---- 自定义居中模态弹窗（替代原生 confirm/alert） ----
@@ -617,6 +767,117 @@ function showModal(title, msg, isConfirm, onConfirm) {
 // 包装 confirm / alert，全部走自定义居中弹窗
 function myConfirm(msg, onConfirm) { showModal('确认', msg, true, onConfirm); }
 function myAlert(msg) { showModal('提示', msg, false); }
+
+// ---- 日志弹窗（主窗口内模态，随时打开/关闭，日志一直在后台记录） ----
+let logLastIdx = 0;
+let logPollTimer = null;
+
+function openLogModal() {
+    // 如果已有日志弹窗，先关闭
+    const old = document.getElementById('log-modal-overlay');
+    if (old) { closeLogModal(); return; }
+
+    // 非模态浮窗：固定在右侧，不挡主窗口，可拖拽
+    const overlay = document.createElement('div');
+    overlay.id = 'log-modal-overlay';
+    overlay.style.cssText = 'position:fixed;top:60px;right:20px;width:560px;max-width:90vw;height:70vh;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.15);z-index:9999;display:flex;flex-direction:column;overflow:hidden;';
+    overlay.innerHTML = `
+        <div id="log-drag-bar" style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:#fafbfd;cursor:move;user-select:none">
+            <b style="font-size:13px;display:flex;align-items:center;gap:6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.4"><path d="M9 5h2v2H9V5zm4 0h2v2h-2V5zM9 9h2v2H9V9zm4 0h2v2h-2V9zM9 13h2v2H9v-2zm4 0h2v2h-2v-2zM9 17h2v2H9v-2zm4 0h2v2h-2v-2z"/></svg>任务实时日志</b>
+            <div style="display:flex;gap:6px;align-items:center">
+                <span style="font-size:11px;color:var(--text-3)" id="log-status">加载中...</span>
+                <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px" onclick="clearLogModal()">清空</button>
+                <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px" onclick="copyLogModal()">复制</button>
+                <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px" onclick="closeLogModal()">×</button>
+            </div>
+        </div>
+        <div id="log-modal-body" style="flex:1;overflow-y:auto;padding:10px 16px;font-family:'Cascadia Code','Consolas',monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:#fff"></div>`;
+    document.body.appendChild(overlay);
+
+    // ---- 拖拽逻辑 ----
+    const dragBar = overlay.querySelector('#log-drag-bar');
+    let isDragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+    dragBar.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;  // 点按钮不拖拽
+        isDragging = true;
+        const rect = overlay.getBoundingClientRect();
+        origLeft = rect.left;
+        origTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        // 从 right 定位改成 left 定位
+        overlay.style.right = 'auto';
+        overlay.style.left = origLeft + 'px';
+        overlay.style.top = origTop + 'px';
+        e.preventDefault();
+    });
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        let newLeft = origLeft + dx;
+        let newTop = origTop + dy;
+        // 边界限制：不拖出屏幕
+        newLeft = Math.max(0, Math.min(window.innerWidth - 100, newLeft));
+        newTop = Math.max(0, Math.min(window.innerHeight - 50, newTop));
+        overlay.style.left = newLeft + 'px';
+        overlay.style.top = newTop + 'px';
+    });
+    document.addEventListener('mouseup', () => { isDragging = false; });
+
+    // 开始轮询日志
+    logLastIdx = 0;
+    if (logPollTimer) clearInterval(logPollTimer);
+    pollLogModal();
+    logPollTimer = setInterval(pollLogModal, 800);
+}
+
+function pollLogModal() {
+    if (!window.pywebview || !window.pywebview.api) return;
+    window.pywebview.api.get_log_since(logLastIdx).then(r => {
+        document.getElementById('log-status').textContent = r.idx + ' 行';
+        if (r.lines && r.lines.length) {
+            const body = document.getElementById('log-modal-body');
+            if (!body) return;
+            // 第一次拉取时清空加载提示
+            if (logLastIdx === 0) body.innerHTML = '';
+            r.lines.forEach(line => {
+                const div = document.createElement('div');
+                div.style.padding = '2px 0';
+                div.style.borderBottom = '1px solid #f3f4f6';
+                if (line.includes('完成') || line.includes('成功')) div.style.color = 'var(--green)';
+                else if (line.includes('异常') || line.includes('失败') || line.includes('错误')) div.style.color = 'var(--red)';
+                else if (line.includes('[') && line.includes(']')) div.style.color = 'var(--text-2)';
+                div.textContent = line;
+                body.appendChild(div);
+            });
+            body.scrollTop = body.scrollHeight;
+            logLastIdx = r.idx;
+        }
+    }).catch(() => {});
+}
+
+function closeLogModal() {
+    const overlay = document.getElementById('log-modal-overlay');
+    if (overlay) overlay.remove();
+    if (logPollTimer) { clearInterval(logPollTimer); logPollTimer = null; }
+}
+
+function clearLogModal() {
+    window.pywebview.api.clear_log();
+    logLastIdx = 0;
+    const body = document.getElementById('log-modal-body');
+    if (body) body.innerHTML = '<div style="color:var(--text-3);padding:8px 0">日志已清空</div>';
+}
+
+function copyLogModal() {
+    const body = document.getElementById('log-modal-body');
+    if (!body) return;
+    const text = body.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+        myAlert('已复制日志');
+    });
+}
 </script>
 </body>
 </html>
