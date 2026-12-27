@@ -300,15 +300,16 @@ let connectTimer = null, scanTimer = null;
     dlg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;';
     dlg.innerHTML = `
         <div style="background:#fff;border-radius:12px;padding:28px;max-width:520px;box-shadow:0 8px 32px rgba(0,0,0,0.2);font-family:system-ui;">
-            <h2 style="margin:0 0 12px;color:#dc2626;">⚠️ 法律免责声明</h2>
+            <h2 style="margin:0 0 12px;color:#dc2626;">⚠️ 法律免责声明 / Disclaimer</h2>
             <div style="font-size:14px;line-height:1.7;color:#333;max-height:300px;overflow-y:auto;">
                 <p><b>本软件仅供网络安全学习、教学研究和授权渗透测试使用。</b></p>
-                <p>使用本工具对任何网络进行扫描、攻击、破解前，<b>必须获得网络所有者的书面授权</b>。</p>
-                <p>未经授权扫描、入侵他人网络属于违法行为，违反《网络安全法》《刑法》第285/286条。</p>
-                <p>作者不对任何滥用行为承担法律责任。</p>
-                <p>使用者需自行承担因使用本工具产生的一切法律后果。</p>
+                <p><b>This software is for security education, research, and authorized penetration testing only.</b></p>
+                <p>使用前<b>必须获得网络所有者的书面授权</b>。未经授权使用属于违法行为。</p>
+                <p>You <b>must obtain written authorization</b> before scanning any network. Unauthorized use is illegal.</p>
+                <p>作者不对任何滥用行为承担法律责任，使用者需自行承担一切法律后果。</p>
+                <p>The author is not responsible for misuse. Users are solely responsible for legal consequences.</p>
             </div>
-            <button id="ack-accept" style="margin-top:20px;width:100%;padding:10px;background:#dc2626;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">我已阅读并同意</button>
+            <button id="ack-accept" style="margin-top:20px;width:100%;padding:10px;background:#dc2626;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">我已阅读并同意 / I Agree</button>
         </div>`;
     document.body.appendChild(dlg);
     $('ack-accept').onclick = () => {
