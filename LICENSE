@@ -1,10 +1,6 @@
 MIT License
-MIT 许可证
 
 Copyright (c) 2026 BigBlackSnake
-版权所有 (c) 2026 BigBlackSnake
-
---- English Version / 英文版本 ---
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -24,7 +20,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- 中文版本 ---
+---
+
+MIT 许可证
+
+版权所有 (c) 2026 BigBlackSnake
 
 特此免费授予任何获得本软件副本和相关文档文件（下称"软件"）的人不受限制地处置该软件的权利，
 包括但不限于使用、复制、修改、合并、发布、分发、再许可和/或出售该软件副本，
