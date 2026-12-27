@@ -170,3 +170,10 @@ A: 主动扫描会临时退出监听模式。扫描完成后自动恢复，如�
 - **打包**: PyInstaller onefile
 - **远端执行**: paramiko SSH
 - **攻击工具**: aircrack-ng 套件（airodump-ng / aireplay-ng / airbase-ng）
+
+---
+
+## 许可证
+
+[MIT License](LICENSE) - 自由使用、修改、分发，保留版权声明即可。
+
