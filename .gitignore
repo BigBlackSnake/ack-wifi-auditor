@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+captures/
+.git_backup/
+ACK_WiFi_Auditor/dist/
+ACK_WiFi_Auditor/build/

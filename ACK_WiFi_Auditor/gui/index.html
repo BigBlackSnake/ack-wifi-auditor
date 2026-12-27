@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --border: #e5e7eb;
+    --text: #111827;
+    --text-2: #6b7280;
+    --text-3: #9ca3af;
+    --brand: #2563eb;
+    --brand-soft: #eff6ff;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg); color: var(--text);
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    font-size: 14px;
+}
+/* SVG 图标 */
+.ico { display: inline-block; width: 18px; height: 18px; vertical-align: middle; margin-right: 10px; fill: currentColor; flex-shrink: 0; text-align: center; }
+/* 自定义模态弹窗（居中，替代原生 confirm/alert） */
+.modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: none; align-items: center; justify-content: center; z-index: 9999;
+}
+.modal-overlay.show { display: flex; }
+.modal-box {
+    background: #fff; border-radius: 12px; padding: 24px;
+    width: 420px; max-width: 90vw; box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+.modal-msg { font-size: 13px; color: var(--text-2); line-height: 1.6; white-space: pre-wrap; max-height: 300px; overflow-y: auto; margin-bottom: 20px; }
+.modal-btns { display: flex; gap: 10px; justify-content: flex-end; }
+.modal-btn {
+    padding: 8px 20px; border-radius: 8px; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 600; transition: all .15s;
+}
+.modal-btn-primary { background: var(--brand); color: #fff; }
+.modal-btn-primary:hover { background: #1d4ed8; }
+.modal-btn-secondary { background: var(--bg); color: var(--text-2); }
+.modal-btn-secondary:hover { background: var(--border); }
+.body { display: flex; flex: 1; overflow: hidden; }
+/* 侧边栏 */
+.sidebar {
+    width: 220px; background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 20px 12px;
+    display: flex; flex-direction: column; gap: 2px;
+    flex-shrink: 0;
+}
+.logo { padding: 0 14px 16px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.logo h1 { font-size: 15px; font-weight: 700; color: var(--brand); }
+.logo p { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.nav-item {
+    padding: 10px 14px; border-radius: 8px;
+    cursor: pointer; color: var(--text-2); font-size: 13px; font-weight: 500;
+    transition: all .15s; display: flex; align-items: center; gap: 10px;
+    min-height: 40px; line-height: 1.4;
+}
+.nav-item:hover { background: var(--bg); color: var(--text); }
+.nav-item.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.nav-group { font-size: 11px; font-weight: 600; color: var(--text-3); padding: 14px 14px 6px; text-transform: uppercase; letter-spacing: .5px; }
+/* 主区域 */
+.main { flex: 1; padding: 24px 28px; overflow-y: auto; }
+.header { margin-bottom: 20px; }
+.header h2 { font-size: 19px; font-weight: 700; }
+.header p { color: var(--text-2); font-size: 12px; margin-top: 3px; }
+.card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px; margin-bottom: 14px;
+}
+.card h3 { font-size: 13px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+.status { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex-shrink: 0; }
+.status.on { background: var(--green); }
+/* 按钮 */
+.btn {
+    background: var(--brand); color: #fff; border: none;
+    padding: 8px 16px; border-radius: 7px; cursor: pointer;
+    font-size: 12px; font-weight: 600; margin-right: 6px;
+    transition: opacity .15s;
+}
+.btn:hover { opacity: .85; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+.btn-secondary:hover { background: var(--bg); opacity: 1; }
+.btn-danger { background: var(--red); }
+/* 输入框 */
+.input {
+    padding: 8px 12px; border: 1px solid var(--border);
+    border-radius: 7px; font-size: 12px; width: 240px;
+    outline: none; font-family: inherit;
+}
+.input:focus { border-color: var(--brand); }
+/* 进度 */
+.progress-wrap { margin-top: 12px; display: none; }
+.progress-wrap.show { display: block; }
+.progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 5px; }
+.progress-bar::after {
+    content: ''; display: block; height: 100%; width: 35%;
+    background: var(--brand); border-radius: 2px; animation: slide 1s infinite;
+}
+@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+.progress-text { font-size: 11px; color: var(--text-2); }
+.log {
+    background: var(--bg); border-radius: 7px; padding: 12px;
+    font-family: 'Consolas', monospace; font-size: 11px;
+    max-height: 200px; overflow-y: auto; color: var(--text-2);
+    white-space: pre-wrap; margin-top: 12px;
+}
+/* 表格 */
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; padding: 8px 10px; color: var(--text-3); font-weight: 500; border-bottom: 1px solid var(--border); font-size: 11px; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--bg); }
+tr:hover td { background: var(--bg); }
+.row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.divider { border-top: 1px solid var(--border); margin: 14px 0; }
+/* 悬浮解释 */
+.tooltip { position: relative; cursor: help; }
+.tooltip .tip {
+    display: none; position: absolute; bottom: calc(100% + 6px); left: 0;
+    background: var(--text); color: #fff; padding: 8px 12px;
+    border-radius: 6px; font-size: 11px; line-height: 1.5;
+    white-space: normal; width: 240px; z-index: 100; font-weight: 400;
+}
+.tooltip:hover .tip { display: block; }
+/* 攻击卡片网格 */
+.attack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.attack-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; cursor: pointer;
+    transition: all .15s;
+}
+.attack-card:hover { border-color: var(--brand); box-shadow: 0 2px 8px rgba(37,99,235,.1); }
+.attack-card h4 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.attack-card p { font-size: 11px; color: var(--text-2); line-height: 1.5; }
+.attack-card .tag { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<div class="body">
+<div class="sidebar">
+    <div class="logo">
+        <h1>ACK WiFi</h1>
+        <p>Kali Auditor v1.2.0</p>
+    </div>
+    <div class="nav-group">工作区</div>
+    <div class="nav-item active" onclick="show(event,'connect')"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6H8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/><path d="M2 12h6v2H2z"/></svg>连接 Kali</div>
+    <div class="nav-item" onclick="show(event,'scan')"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM12 16a6 6 0 0 1 6 6h-2a4 4 0 0 0-4-4 4 4 0 0 0-4 4H6a6 6 0 0 1 6-6zM12 12a10 10 0 0 1 10 10h-2a8 8 0 0 0-8-8 8 8 0 0 0-8 8H2a10 10 0 0 1 10-10z"/></svg>扫描 Wi-Fi</div>
+    <div class="nav-group">攻击</div>
+    <div class="nav-item" onclick="show(event,'wifite')"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm0-14a6 6 0 1 0 6 6 6 6 0 0 0-6-6zm0 10a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"/></svg>wifite2 全自动</div>
+    <div class="nav-group">结果</div>
+    <div class="nav-item" onclick="show(event,'capture')"><svg class="ico" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 4v2h10V7H7zm0 4v2h10v-2H7zm0 4v2h7v-2H7z"/></svg>捕获结果</div>
+    <div class="nav-item" onclick="openLogWindow()"><svg class="ico" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14H7v-7h3v7zm5 0h-3v-4h3v4z"/></svg>实时日志</div>
+</div>
+
+<div class="main">
+    <div class="header">
+        <h2 id="title">连接 Kali</h2>
+        <p id="subtitle">通过 SSH 连接 VMware 虚拟机</p>
+    </div>
+
+    <!-- 连接页 -->
+    <div id="page-connect" class="page">
+        <div class="card">
+            <h3><span class="status off" id="ssh-status"></span>SSH 状态：<span id="ssh-state-text">未连接</span></h3>
+            <div class="row">
+                <button class="btn" id="btn-auto" onclick="connectAuto()">自动探测并连接</button>
+                <span class="tooltip" style="font-size:11px;color:var(--text-2)">Ⓟ
+                    <span class="tip">自动识别本机 VMware 网段（VMnet8），并行扫描 22 端口，用 kali/kali 实测登录。</span>
+                </span>
+            </div>
+            <div class="divider"></div>
+            <div class="row">
+                <input class="input" id="manual-ip" placeholder="手动输入 Kali IP，如 192.168.199.131">
+                <button class="btn btn-secondary" id="btn-manual" onclick="connectManual()">连接</button>
+                <button class="btn btn-secondary" onclick="disconnectKali()">断开</button>
+            </div>
+            <div class="progress-wrap" id="connect-progress">
+                <div class="progress-text" id="connect-progress-text">正在工作...</div>
+                <div class="progress-bar"></div>
+            </div>
+            <div class="log" id="connect-log" style="display:none"></div>
+        </div>
+    </div>
+
+    <!-- 扫描页 -->
+    <div id="page-scan" class="page" style="display:none">
+        <div class="card">
+            <h3>扫描模式</h3>
+            <div class="row">
+                <button class="btn btn-primary" onclick="confirmScan('passive_low')">被动低频</button>
+                <button class="btn btn-primary" onclick="confirmScan('passive_high')">被动高频</button>
+                <button class="btn btn-primary" onclick="confirmScan('active_low')">主动低频</button>
+                <button class="btn btn-primary" onclick="confirmScan('active_high')">主动高频</button>
+                <input type="number" id="scan-duration" value="60" min="10" max="300" style="width:70px;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+                <span style="font-size:12px;color:var(--text-2)">秒</span>
+                <button class="btn btn-danger" onclick="clearScan()">清空列表</button>
+                <button class="btn btn-danger" id="btn-stop-scan" style="display:none" onclick="stopScan()">停止扫描</button>
+            </div>
+            <div class="row" style="font-size:11px;color:var(--text-2)">
+                <span class="tooltip">被动低频<span class="tip">airodump-ng 监听 2.4G+低5G(36-48)，40 秒。</span></span>
+                <span style="margin:0 6px">·</span>
+                <span class="tooltip">被动高频<span class="tip">airodump-ng 监听高5G(149-165)，15 秒。</span></span>
+                <span style="margin:0 6px">·</span>
+                <span class="tooltip">主动低频<span class="tip">iw dev scan 主动探测 2.4G+低5G，AP 立即回应。</span></span>
+                <span style="margin:0 6px">·</span>
+                <span class="tooltip">主动高频<span class="tip">iw dev scan 主动探测高5G(149-165)。</span></span>
+                <span style="margin:0 6px">·</span>
+                <span>多次扫描结果自动合并（按 BSSID 去重），不清空。</span>
+            </div>
+            <div class="progress-wrap" id="scan-progress">
+                <div class="progress-text" id="scan-progress-text">扫描中...</div>
+                <div class="progress-bar"></div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>附近 Wi-Fi <span id="scan-count" style="font-weight:400;color:var(--text-3);font-size:11px"></span>
+                <button class="btn btn-danger" id="btn-stop-grab" style="display:none;float:right;padding:4px 12px;font-size:11px;margin-left:6px" onclick="stopGrab()">停止补抓</button>
+                <button class="btn btn-secondary" style="float:right;padding:4px 12px;font-size:11px;margin-left:6px" onclick="grabAllClients(this)">补抓客户端</button>
+                <button class="btn btn-secondary" style="float:right;padding:4px 12px;font-size:11px" onclick="exportScan(this)">导出 CSV</button>
+            </h3>
+            <table style="font-size:13px">
+                <thead><tr><th style="width:30px"><input type="checkbox" id="check-all" onchange="toggleAll(this)"></th><th>SSID</th><th>频段</th><th>信道</th><th>信号</th><th>加密</th><th>客户端</th></tr></thead>
+                <tbody id="wifi-list"><tr><td colspan="7" style="color:var(--text-3)">点击上方扫描按钮</td></tr></tbody>
+            </table>
+            <div id="grab-progress" class="progress" style="display:none;margin-top:10px">
+                <div class="progress-bar" id="grab-progress-bar" style="width:0%"></div>
+                <span id="grab-progress-text" style="margin-left:10px;font-size:12px"></span>
+            </div>
+        </div>
+        <!-- 攻击实时日志 -->
+        <div class="card" id="attack-log" style="display:none;margin-top:16px">
+            <h3 style="display:flex;justify-content:space-between;align-items:center">
+                攻击实时日志
+                <span>
+                    <button class="btn btn-danger" id="btn-stop-deauth" style="display:none;padding:4px 12px;font-size:11px;margin-right:6px" onclick="stopDeauth()">停止反认证</button>
+                    <button class="btn btn-danger" id="btn-stop-handshake" style="display:none;padding:4px 12px;font-size:11px" onclick="stopHandshake()">停止抓包</button>
+                </span>
+            </h3>
+            <p id="attack-log-text" style="font-size:12px;color:var(--brand);margin-bottom:8px"></p>
+            <pre id="attack-log-content" style="background:var(--bg);padding:12px;border-radius:8px;font-size:11px;max-height:300px;overflow-y:auto;white-space:pre-wrap"></pre>
+        </div>
+    </div>
+
+    <!-- wifite2 全自动页（不针对单个 WiFi） -->
+    <div id="page-wifite" class="page" style="display:none">
+        <div class="card">
+            <h3>wifite2 全自动攻击 <span style="font-weight:400;color:var(--text-3);font-size:11px">（自动扫描所有网络，不针对单个）</span></h3>
+            <p style="font-size:12px;color:var(--text-2);line-height:1.6;margin-bottom:12px">
+                自动扫所有 WPA2/WPS 网络，轮流尝试：握手包抓取 → PMKID → WPS PIN。<br>
+                全程无人值守，破解到密码自动保存。适合大范围批量审计。
+            </p>
+            <div class="row">
+                <input class="input" id="wifite-time" placeholder="运行分钟数" value="20" style="width:140px">
+                <button class="btn" id="btn-wifite-start" onclick="startWifite()">启动全自动</button>
+                <button class="btn btn-danger" id="btn-wifite-stop" onclick="stopWifite()" style="display:none">停止并保存结果</button>
+            </div>
+            <div class="progress-wrap" id="wifite-progress">
+                <div class="progress-text" id="wifite-progress-text">运行中...</div>
+                <div class="progress-bar"></div>
+            </div>
+            <div class="log" id="wifite-log"></div>
+            <div class="row" style="margin-top:10px">
+                <button class="btn btn-secondary" style="padding:4px 12px;font-size:11px" onclick="exportWifite(this)">⬇ 导出破解结果 JSON</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 捕获页 -->
+    <div id="page-capture" class="page" style="display:none">
+        <div class="card">
+            <h3>捕获结果 <span style="font-weight:400;color:var(--text-3);font-size:11px">（Evil Twin 钓鱼捕获的凭证）</span>
+                <button class="btn btn-secondary" style="float:right;padding:4px 12px;font-size:11px" onclick="exportCapture(this)">⬇ 导出 CSV</button>
+            </h3>
+            <table>
+                <thead><tr><th>时间</th><th>客户端 IP</th><th>密码</th></tr></thead>
+                <tbody id="capture-list"><tr><td colspan="3" style="color:var(--text-3)">暂无捕获</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let connectTimer = null, scanTimer = null;
+
+// === 启动免责声明 ===
+(function showDisclaimer() {
+    if (localStorage.getItem('ack_disclaimer_accepted')) return;
+    const dlg = document.createElement('div');
+    dlg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    dlg.innerHTML = `
+        <div style="background:#fff;border-radius:12px;padding:28px;max-width:520px;box-shadow:0 8px 32px rgba(0,0,0,0.2);font-family:system-ui;">
+            <h2 style="margin:0 0 12px;color:#dc2626;">⚠️ 法律免责声明</h2>
+            <div style="font-size:14px;line-height:1.7;color:#333;max-height:300px;overflow-y:auto;">
+                <p><b>本软件仅供网络安全学习、教学研究和授权渗透测试使用。</b></p>
+                <p>使用本工具对任何网络进行扫描、攻击、破解前，<b>必须获得网络所有者的书面授权</b>。</p>
+                <p>未经授权扫描、入侵他人网络属于违法行为，违反《网络安全法》《刑法》第285/286条。</p>
+                <p>作者不对任何滥用行为承担法律责任。</p>
+                <p>使用者需自行承担因使用本工具产生的一切法律后果。</p>
+            </div>
+            <button id="ack-accept" style="margin-top:20px;width:100%;padding:10px;background:#dc2626;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">我已阅读并同意</button>
+        </div>`;
+    document.body.appendChild(dlg);
+    $('ack-accept').onclick = () => {
+        localStorage.setItem('ack_disclaimer_accepted', '1');
+        dlg.remove();
+    };
+})();
+
+function show(e, page) {
+    document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+    $('page-' + page).style.display = 'block';
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    e.currentTarget.classList.add('active');
+const titles = {
+        connect: ['连接 Kali', '通过 SSH 连接 VMware 虚拟机'],
+        scan: ['扫描 Wi-Fi', '被动监听 + 主动探测，点击某行选目标攻击'],
+        wifite: ['wifite2 全自动', '不针对单个 WiFi，批量扫描所有网络'],
+        capture: ['捕获结果', 'Evil Twin 钓鱼捕获的凭证'],
+    };
+    $('title').textContent = titles[page][0];
+    $('subtitle').textContent = titles[page][1];
+}
+
+// ---- 连接 ----
+function connectAuto() {
+    $('btn-auto').disabled = true;
+    $('connect-progress').classList.add('show');
+    $('connect-log').style.display = 'none';
+    window.pywebview.api.connect_kali_auto();
+    connectTimer = setInterval(pollConnect, 300);
+}
+function connectManual() {
+    const ip = $('manual-ip').value.trim();
+    if (!ip) { $('manual-ip').focus(); return; }
+    $('btn-manual').disabled = true;
+    $('connect-progress').classList.add('show');
+    $('connect-log').style.display = 'none';
+    window.pywebview.api.connect_kali_manual(ip);
+    connectTimer = setInterval(pollConnect, 300);
+}
+function pollConnect() {
+    window.pywebview.api.get_connect_state().then(s => {
+        $('connect-progress-text').textContent = s.progress || '工作中...';
+        if (s.done) {
+            clearInterval(connectTimer); connectTimer = null;
+            $('connect-progress').classList.remove('show');
+            $('btn-auto').disabled = false;
+            $('btn-manual').disabled = false;
+            $('connect-log').style.display = 'block';
+            $('connect-log').textContent = s.message;
+            if (s.connected) {
+                $('ssh-status').classList.add('on');
+                $('ssh-state-text').textContent = '已连接';
+            }
+        }
+    });
+}
+function disconnectKali() {
+    window.pywebview.api.disconnect_kali();
+    $('ssh-status').classList.remove('on');
+    $('ssh-state-text').textContent = '未连接';
+    $('connect-log').textContent = '已断开';
+}
+
+// ---- 扫描（带确认弹窗） ----
+function confirmScan(mode) {
+    const names = {passive_low:'被动低频', passive_high:'被动高频', active_low:'主动低频', active_high:'主动高频'};
+    const dur = parseInt($('scan-duration').value) || 60;
+    myConfirm(`确认开始【${names[mode]}】扫描？时长 ${dur} 秒`, () => scanWifi(mode, dur));
+}
+function handleBusy(r) {
+    if (typeof r === 'string' && r.startsWith('busy:')) {
+        const who = {scan:'扫描', deauth:'反认证', handshake:'抓握手包', wifite:'wifite2'}[r.split(':')[1]] || r.split(':')[1];
+        myAlert(`当前有任务正在运行（${who}），请等待它完成后再启动新任务。`);
+        return true;
+    }
+    return false;
+}
+function scanWifi(mode, duration) {
+    const btns = document.querySelectorAll('#page-scan .row:first-of-type .btn:not(#btn-stop-scan)');
+    btns.forEach(b => b.disabled = true);
+    $('scan-progress').classList.add('show');
+    // 打开日志窗口
+    window.pywebview.api.open_log_window('扫描日志');
+    window.pywebview.api.scan_wifi(mode, duration).then(r => {
+        if (handleBusy(r)) {
+            $('scan-progress').classList.remove('show');
+            btns.forEach(b => b.disabled = false);
+            return;
+        }
+        if (r === 'not_connected') {
+            $('scan-progress').classList.remove('show');
+            btns.forEach(b => b.disabled = false);
+            $('wifi-list').innerHTML = "<tr><td colspan='7' style='color:var(--red)'>请先连接 Kali</td></tr>";
+        } else {
+            scanTimer = setInterval(pollScan, 500);
+        }
+    });
+}
+function pollScan() {
+    window.pywebview.api.get_scan_state().then(s => {
+        $('scan-progress-text').textContent = s.progress || '扫描中...';
+        // 扫描中显示停止按钮，完成后隐藏
+        $('btn-stop-scan').style.display = s.running ? '' : 'none';
+        // 推日志到独立窗口
+        if (s.progress && s.running) window.pywebview.api.push_log('[扫描] ' + s.progress);
+        // 实时流式渲染：running 中也把当前已发现的网络渲染进表格
+        if (s.live_rows) {
+            $('wifi-list').innerHTML = s.live_rows;
+            $('scan-count').textContent = `（已发现 ${s.live_count} 个…）`;
+        }
+        if (s.done) {
+            clearInterval(scanTimer); scanTimer = null;
+            $('scan-progress').classList.remove('show');
+            $('btn-stop-scan').style.display = 'none';
+            document.querySelectorAll('#page-scan .row:first-of-type .btn:not(#btn-stop-scan)').forEach(b => b.disabled = false);
+            window.pywebview.api.push_log('[扫描] ' + (s.ok ? '完成 ' + (s.progress||'') : '失败: ' + (s.message||'')));
+            if (s.ok) {
+                // 用最终 rows 兜底（worker 已存）；否则沿用 live_rows
+                $('wifi-list').innerHTML = s.rows || s.live_rows || "<tr><td colspan='7' style='color:var(--text-3)'>未发现网络</td></tr>";
+                const m = (s.progress||'').match(/共 (\d+) 个/);
+                $('scan-count').textContent = m ? `（共 ${m[1]} 个）` : `（共 ${s.live_count} 个）`;
+            } else {
+                $('wifi-list').innerHTML = "<tr><td colspan='7' style='color:var(--red)'>" + (s.message||'扫描失败') + "</td></tr>";
+                $('scan-count').textContent = '';
+            }
+        }
+    });
+}
+function stopScan() {
+    window.pywebview.api.stop_scan();
+    $('btn-stop-scan').style.display = 'none';
+}
+function clearScan() {
+    window.pywebview.api.clear_scan().then(() => {
+        $('wifi-list').innerHTML = "<tr><td colspan='7' style='color:var(--text-3)'>列表已清空</td></tr>";
+        $('scan-count').textContent = '';
+    });
+}
+
+// ---- 补抓客户端 ----
+function toggleAll(master) {
+    document.querySelectorAll('.row-check').forEach(cb => cb.checked = master.checked);
+}
+function grabAllClients(btn) {
+    // 收集勾选的 BSSID
+    const checked = document.querySelectorAll('.row-check:checked');
+    const bssids = Array.from(checked).map(cb => cb.value);
+    if (bssids.length === 0) {
+        // 没勾选=补抓全部
+        myConfirm("没有勾选任何网络，补抓全部网络？", () => doGrabClients("all", btn));
+    } else if (bssids.length === 1) {
+        doGrabClients(bssids, btn);
+    } else {
+        myConfirm(`已勾选 ${bssids.length} 个网络，开始补抓？`, () => doGrabClients(bssids, btn));
+    }
+}
+function doGrabClients(bssids, btn) {
+    btn.textContent = "补抓中...";
+    $('grab-progress').style.display = 'block';
+    window.pywebview.api.open_log_window('补抓客户端日志');
+    window.pywebview.api.grab_clients(bssids).then(r => {
+        if (handleBusy(r)) { btn.textContent = "补抓客户端"; $('grab-progress').style.display = 'none'; return; }
+        grabTimer = setInterval(pollGrab, 1000);
+    });
+}
+let grabTimer = null;
+function pollGrab() {
+    window.pywebview.api.get_grab_state().then(s => {
+        if (s.progress) window.pywebview.api.push_log('[补抓] ' + s.progress);
+        $('grab-progress-text').textContent = s.progress || '';
+        $('btn-stop-grab').style.display = s.running ? '' : 'none';
+        // 更新进度条
+        const m = (s.progress||'').match(/\[(\d+)\/(\d+)\]/);
+        if (m) {
+            $('grab-progress-bar').style.width = (parseInt(m[1])/parseInt(m[2])*100) + '%';
+        }
+        // 实时刷新表格（补抓后客户端数变了）
+        window.pywebview.api.get_scan_state().then(ss => {
+            if (ss.live_rows) $('wifi-list').innerHTML = ss.live_rows;
+        });
+        if (s.done) {
+            clearInterval(grabTimer); grabTimer = null;
+            $('grab-progress').style.display = 'none';
+            $('btn-stop-grab').style.display = 'none';
+            const btn = document.querySelector('button[onclick*="grabAllClients"]');
+            if (btn) btn.textContent = "补抓客户端";
+            myAlert(s.message || '补抓完成');
+            window.pywebview.api.push_log('[补抓] 完成: ' + (s.message||''));
+        }
+    });
+}
+function stopGrab() {
+    window.pywebview.api.stop_grab();
+}
+function openLogWindow() {
+    window.pywebview.api.open_log_window('实时日志');
+}
+
+// ---- 点列表行 -> 选攻击手段 ----
+let currentTarget = null;
+function pickTarget(ssid, bssid, channel) {
+    currentTarget = {ssid, bssid, channel};
+    showAttackPanel(currentTarget);
+}
+function showAttackPanel(t) {
+    let overlay = document.getElementById('modal-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modal-overlay';
+        overlay.className = 'modal-overlay';
+        document.body.appendChild(overlay);
+    }
+    overlay.innerHTML = `
+        <div class="modal-box" style="width:520px">
+            <div class="modal-title">选择攻击手段</div>
+            <div class="modal-msg" style="margin-bottom:16px">
+                目标：<b>${t.ssid}</b><br>
+                BSSID：${t.bssid}　信道：${t.channel}
+            </div>
+
+            <!-- deauth 区 -->
+            <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px">
+                <div style="font-weight:600;margin-bottom:10px;color:var(--brand)"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 2L1 21h22L12 2zm0 6l7.53 13H4.47L12 8zm-1 4v4h2v-4h-2zm0 5v2h2v-2h-2z"/></svg>反认证断网（踢设备下线）</div>
+                <div style="display:flex;gap:8px;flex-direction:column">
+                    <input class="input" id="deauth-client" placeholder="客户端 MAC（留空=踢全部）" style="font-size:12px;width:100%;box-sizing:border-box">
+                    <input class="input" id="deauth-dur" placeholder="持续秒数（0=一直踢）" value="0" style="font-size:12px;width:100%;box-sizing:border-box">
+                    <div style="display:flex;gap:8px">
+                        <button class="modal-btn modal-btn-primary" style="flex:1" onclick="launchDeauth('${t.bssid}','${t.channel}')">启动 deauth</button>
+                        <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="stopDeauth()">停止</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 抓握手包区 -->
+            <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px">
+                <div style="font-weight:600;margin-bottom:10px;color:var(--brand)"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm0-14a6 6 0 1 0 6 6 6 6 0 0 0-6-6zm0 10a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"/></svg>抓握手包 + 字典爆破</div>
+                <div style="display:flex;gap:8px">
+                    <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="launchHandshake('${t.bssid}','${t.channel}')">启动抓包</button>
+                    <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="stopHandshake()">停止</button>
+                </div>
+            </div>
+
+            <!-- EvilTwin 钓鱼区 -->
+            <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px">
+                <div style="font-weight:600;margin-bottom:10px;color:var(--brand)"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Evil Twin 钓鱼热点</div>
+                <div style="display:flex;gap:8px">
+                    <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="launchEvilTwin('${t.ssid}','${t.bssid}','${t.channel}')">启动钓鱼</button>
+                    <button class="modal-btn modal-btn-secondary" style="flex:1" onclick="stopEvilTwin()">停止</button>
+                </div>
+            </div>
+
+            <div class="modal-btns">
+                <button class="modal-btn modal-btn-secondary" onclick="document.getElementById('modal-overlay').classList.remove('show')">关闭</button>
+            </div>
+        </div>`;
+    overlay.classList.add('show');
+}
+function launchDeauth(bssid, channel) {
+    const client = $('deauth-client').value.trim();
+    const dur = parseInt($('deauth-dur').value) || 0;
+    document.getElementById('modal-overlay').classList.remove('show');
+    window.pywebview.api.open_log_window('反认证日志');
+    window.pywebview.api.start_deauth(bssid, channel, client, dur).then(r => {
+        if (handleBusy(r)) return;
+        deauthTimer = setInterval(pollDeauth, 1000);
+    });
+}
+function stopDeauth() {
+    window.pywebview.api.stop_deauth().then(() => {
+        window.pywebview.api.push_log('[deauth] 正在停止...');
+    });
+}
+function launchHandshake(bssid, channel) {
+    document.getElementById('modal-overlay').classList.remove('show');
+    window.pywebview.api.open_log_window('抓包日志');
+    window.pywebview.api.start_handshake(bssid, channel).then(r => {
+        if (handleBusy(r)) return;
+        hsTimer = setInterval(pollHandshake, 1000);
+    });
+}
+function stopHandshake() {
+    window.pywebview.api.stop_handshake().then(() => {
+        window.pywebview.api.push_log('[抓包] 正在停止...');
+    });
+}
+let evilTimer = null;
+let lastEvilLog = '';
+function launchEvilTwin(ssid, bssid, channel) {
+    document.getElementById('modal-overlay').classList.remove('show');
+    window.pywebview.api.open_log_window('EvilTwin 日志');
+    window.pywebview.api.start_evil_twin(ssid, bssid, channel).then(r => {
+        if (handleBusy(r)) return;
+        evilTimer = setInterval(pollEvilTwin, 2000);
+    });
+}
+function stopEvilTwin() {
+    window.pywebview.api.stop_evil_twin().then(() => {
+        window.pywebview.api.push_log('[evil] 正在停止并清理...');
+    });
+}
+function pollEvilTwin() {
+    window.pywebview.api.get_evil_twin_state().then(s => {
+        if (s.progress) window.pywebview.api.push_log('[evil] ' + s.progress);
+        if (s.log && s.log !== lastEvilLog) {
+            window.pywebview.api.push_log(s.log);
+            lastEvilLog = s.log;
+        }
+        let box = $('attack-log');
+        if (!box) return;
+        box.style.display = 'block';
+        $('attack-log-text').textContent = s.progress || '运行中...';
+        $('attack-log-content').textContent = s.log || '';
+        if (s.done) {
+            clearInterval(evilTimer); evilTimer = null;
+            window.pywebview.api.push_log('[evil] 完成: ' + (s.message || ''));
+            $('attack-log-content').textContent = s.message || '完成';
+        }
+    });
+}
+let deauthTimer = null;
+let lastDeauthLog = '';
+function pollDeauth() {
+    window.pywebview.api.get_deauth_state().then(s => {
+        // 推到日志窗口
+        if (s.progress) window.pywebview.api.push_log('[deauth] ' + s.progress);
+        if (s.log && s.log !== lastDeauthLog) {
+            window.pywebview.api.push_log(s.log);
+            lastDeauthLog = s.log;
+        }
+        // 主页面也显示简要状态
+        let box = $('attack-log');
+        if (!box) return;
+        box.style.display = 'block';
+        $('attack-log-text').textContent = s.progress || '运行中...';
+        $('attack-log-content').textContent = s.log || '';
+        // deauth 运行时显示常驻停止按钮
+        let stopBtn = $('btn-stop-deauth');
+        if (stopBtn) stopBtn.style.display = s.running ? '' : 'none';
+        if (s.done) {
+            clearInterval(deauthTimer); deauthTimer = null;
+            window.pywebview.api.push_log('[deauth] 完成: ' + (s.message || ''));
+            $('attack-log-content').textContent = s.message || '完成';
+        }
+    });
+}
+let hsTimer = null;
+let lastHsLog = '';
+function pollHandshake() {
+    window.pywebview.api.get_handshake_state().then(s => {
+        if (s.progress) window.pywebview.api.push_log('[抓包] ' + s.progress);
+        if (s.log && s.log !== lastHsLog) {
+            window.pywebview.api.push_log(s.log);
+            lastHsLog = s.log;
+        }
+        let box = $('attack-log');
+        if (!box) return;
+        box.style.display = 'block';
+        $('attack-log-text').textContent = s.progress || '运行中...';
+        $('attack-log-content').textContent = s.log || '';
+        // 抓包运行时显示常驻停止按钮
+        let stopBtn = $('btn-stop-handshake');
+        if (stopBtn) stopBtn.style.display = s.running ? '' : 'none';
+        if (s.done) {
+            clearInterval(hsTimer); hsTimer = null;
+            window.pywebview.api.push_log('[抓包] 完成: ' + (s.message || ''));
+            $('attack-log-content').textContent = s.message || '完成';
+            // 抓包完成后显示导出+破解按钮
+            showHandshakeActions();
+        }
+    });
+}
+
+// 抓包完成后显示导出.cap + 破解按钮
+function showHandshakeActions() {
+    let box = $('attack-log');
+    if (!box) return;
+    // 移除旧的按钮行
+    let old = $('hs-actions');
+    if (old) old.remove();
+    let row = document.createElement('div');
+    row.id = 'hs-actions';
+    row.style.cssText = 'margin-top:8px;display:flex;gap:8px';
+    row.innerHTML = `
+        <button class="btn btn-primary" onclick="exportHandshakeCap()">导出 .cap 文件</button>
+        <button class="btn btn-secondary" onclick="crackHandshake()">字典破解 (rockyou)</button>
+        <span id="hs-result" style="font-size:13px;color:var(--text-2);align-self:center"></span>
+    `;
+    box.appendChild(row);
+}
+
+// 导出 .cap 文件（后端弹原生保存对话框）
+function exportHandshakeCap() {
+    $('hs-result').textContent = '正在弹出保存对话框...';
+    window.pywebview.api.get_handshake_cap_data().then(r => {
+        if (r.cancelled) { $('hs-result').textContent = '已取消'; return; }
+        if (!r.ok) { $('hs-result').textContent = '导出失败: ' + (r.error || ''); return; }
+        $('hs-result').innerHTML = '<b style="color:#16a34a">已保存到: ' + r.path + '</b>';
+        window.pywebview.api.push_log('[导出] .cap 已保存到: ' + r.path);
+    });
+}
+
+// 字典破解
+function crackHandshake() {
+    $('hs-result').textContent = '破解中...(可能需要1-2分钟)';
+    window.pywebview.api.crack_handshake().then(r => {
+        if (!r.ok) { $('hs-result').textContent = '破解失败: ' + (r.error||''); return; }
+        if (r.cracked) {
+            $('hs-result').innerHTML = '<b style="color:#16a34a">密码: ' + r.password + '</b>';
+            window.pywebview.api.push_log('[破解] 成功! 密码: ' + r.password);
+        } else {
+            $('hs-result').textContent = '字典未命中，试试更大的字典';
+            window.pywebview.api.push_log('[破解] 字典未命中');
+        }
+    });
+}
+
+// ---- wifite2 全自动（真实接入） ----
+let wifiteTimer = null;
+function startWifite() {
+    const mins = $('wifite-time').value || '20';
+    myConfirm(`确认启动 wifite2 全自动，运行 ${mins} 分钟？`, () => doStartWifite(mins));
+}
+function doStartWifite(mins) {
+    $('btn-wifite-start').disabled = true;
+    $('btn-wifite-stop').style.display = '';
+    $('wifite-progress').classList.add('show');
+    $('wifite-log').textContent = '';
+    window.pywebview.api.open_log_window('wifite2 日志');
+    window.pywebview.api.start_wifite(mins).then(r => {
+        if (handleBusy(r)) {
+            $('wifite-progress').classList.remove('show');
+            $('btn-wifite-start').disabled = false;
+            $('btn-wifite-stop').style.display = 'none';
+            return;
+        }
+        if (r === 'not_connected') {
+            $('wifite-progress').classList.remove('show');
+            $('btn-wifite-start').disabled = false;
+            $('btn-wifite-stop').style.display = 'none';
+            $('wifite-log').textContent = '请先连接 Kali';
+        } else {
+            wifiteTimer = setInterval(pollWifite, 800);
+        }
+    });
+}
+function pollWifite() {
+    window.pywebview.api.get_wifite_state().then(s => {
+        $('wifite-progress-text').textContent = s.progress || '运行中...';
+        if (s.progress && s.running) window.pywebview.api.push_log('[wifite] ' + s.progress);
+        if (s.done) {
+            clearInterval(wifiteTimer); wifiteTimer = null;
+            $('wifite-progress').classList.remove('show');
+            $('btn-wifite-start').disabled = false;
+            $('btn-wifite-stop').style.display = 'none';
+            $('wifite-log').textContent = s.message || '完成';
+            window.pywebview.api.push_log('[wifite] 完成: ' + (s.message||'').slice(0,200));
+        }
+    });
+}
+function stopWifite() {
+    window.pywebview.api.stop_wifite();
+    $('wifite-progress-text').textContent = '正在停止并保存已采集数据...';
+}
+
+// ---- 导出（前端 Blob 下载，浏览器弹保存对话框） ----
+function downloadFile(content, filename, mime) {
+    // 用 Blob + a[download] 触发浏览器保存对话框
+    const blob = new Blob(["\ufeff" + content], {type: mime || 'text/csv;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportScan(btn) {
+    btn.textContent = "导出中...";
+    window.pywebview.api.get_scan_csv_data().then(data => {
+        if (data === "no_data") { myAlert("没有可导出的数据"); btn.textContent = "导出 CSV"; return; }
+        if (data === "not_connected") { myAlert("请先连接 Kali"); btn.textContent = "导出 CSV"; return; }
+        const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+        downloadFile(data, `wifi_scan_${ts}.csv`, 'text/csv;charset=utf-8');
+        btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>已导出';
+        setTimeout(() => btn.textContent = "导出 CSV", 3000);
+    });
+}
+
+function exportCapture(btn) {
+    btn.textContent = "导出中...";
+    window.pywebview.api.get_capture_csv_data().then(data => {
+        if (data === "no_data") { myAlert("没有可导出的凭证"); btn.textContent = "导出 CSV"; return; }
+        if (data === "not_connected") { myAlert("请先连接 Kali"); btn.textContent = "导出 CSV"; return; }
+        const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+        downloadFile(data, `evil_twin_creds_${ts}.csv`, 'text/csv;charset=utf-8');
+        btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>已导出';
+        setTimeout(() => btn.textContent = "导出 CSV", 3000);
+    });
+}
+
+function exportWifite(btn) {
+    btn.textContent = "导出中...";
+    window.pywebview.api.get_wifite_json_data().then(data => {
+        if (data === "no_data") { myAlert("没有破解结果"); btn.textContent = "导出 JSON"; return; }
+        if (data === "not_connected") { myAlert("请先连接 Kali"); btn.textContent = "导出 JSON"; return; }
+        const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+        downloadFile(data, `wifite_cracked_${ts}.json`, 'application/json');
+        btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>已导出';
+        setTimeout(() => btn.textContent = "导出 JSON", 3000);
+    });
+}
+
+// ---- 自定义居中模态弹窗（替代原生 confirm/alert） ----
+function showModal(title, msg, isConfirm, onConfirm) {
+    let overlay = document.getElementById('modal-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modal-overlay';
+        overlay.className = 'modal-overlay';
+        document.body.appendChild(overlay);
+    }
+    overlay.innerHTML = `
+        <div class="modal-box">
+            <div class="modal-title">${title}</div>
+            <div class="modal-msg">${msg.replace(/</g, '&lt;')}</div>
+            <div class="modal-btns">
+                ${isConfirm ? '<button class="modal-btn modal-btn-secondary" id="modal-cancel">取消</button>' : ''}
+                <button class="modal-btn modal-btn-primary" id="modal-ok">${isConfirm ? '确定' : '关闭'}</button>
+            </div>
+        </div>`;
+    overlay.classList.add('show');
+    document.getElementById('modal-ok').onclick = () => {
+        overlay.classList.remove('show');
+        if (isConfirm && onConfirm) onConfirm();
+    };
+    if (isConfirm) {
+        document.getElementById('modal-cancel').onclick = () => overlay.classList.remove('show');
+    }
+}
+// 包装 confirm / alert，全部走自定义居中弹窗
+function myConfirm(msg, onConfirm) { showModal('确认', msg, true, onConfirm); }
+function myAlert(msg) { showModal('提示', msg, false); }
+
+// ---- 日志弹窗（主窗口内模态，随时打开/关闭，日志一直在后台记录） ----
+let logLastIdx = 0;
+let logPollTimer = null;
+
+function openLogModal() {
+    // 如果已有日志弹窗，先关闭
+    const old = document.getElementById('log-modal-overlay');
+    if (old) { closeLogModal(); return; }
+
+    // 非模态浮窗：固定在右侧，不挡主窗口，可拖拽
+    const overlay = document.createElement('div');
+    overlay.id = 'log-modal-overlay';
+    overlay.style.cssText = 'position:fixed;top:60px;right:20px;width:560px;max-width:90vw;height:70vh;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.15);z-index:9999;display:flex;flex-direction:column;overflow:hidden;';
+    overlay.innerHTML = `
+        <div id="log-drag-bar" style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:#fafbfd;cursor:move;user-select:none">
+            <b style="font-size:13px;display:flex;align-items:center;gap:6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.4"><path d="M9 5h2v2H9V5zm4 0h2v2h-2V5zM9 9h2v2H9V9zm4 0h2v2h-2V9zM9 13h2v2H9v-2zm4 0h2v2h-2v-2zM9 17h2v2H9v-2zm4 0h2v2h-2v-2z"/></svg>任务实时日志</b>
+            <div style="display:flex;gap:6px;align-items:center">
+                <span style="font-size:11px;color:var(--text-3)" id="log-status">加载中...</span>
+                <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px" onclick="clearLogModal()">清空</button>
+                <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px" onclick="copyLogModal()">复制</button>
+                <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px" onclick="closeLogModal()">×</button>
+            </div>
+        </div>
+        <div id="log-modal-body" style="flex:1;overflow-y:auto;padding:10px 16px;font-family:'Cascadia Code','Consolas',monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:#fff"></div>`;
+    document.body.appendChild(overlay);
+
+    // ---- 拖拽逻辑 ----
+    const dragBar = overlay.querySelector('#log-drag-bar');
+    let isDragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+    dragBar.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;  // 点按钮不拖拽
+        isDragging = true;
+        const rect = overlay.getBoundingClientRect();
+        origLeft = rect.left;
+        origTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        // 从 right 定位改成 left 定位
+        overlay.style.right = 'auto';
+        overlay.style.left = origLeft + 'px';
+        overlay.style.top = origTop + 'px';
+        e.preventDefault();
+    });
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        let newLeft = origLeft + dx;
+        let newTop = origTop + dy;
+        // 边界限制：不拖出屏幕
+        newLeft = Math.max(0, Math.min(window.innerWidth - 100, newLeft));
+        newTop = Math.max(0, Math.min(window.innerHeight - 50, newTop));
+        overlay.style.left = newLeft + 'px';
+        overlay.style.top = newTop + 'px';
+    });
+    document.addEventListener('mouseup', () => { isDragging = false; });
+
+    // 开始轮询日志
+    logLastIdx = 0;
+    if (logPollTimer) clearInterval(logPollTimer);
+    pollLogModal();
+    logPollTimer = setInterval(pollLogModal, 800);
+}
+
+function pollLogModal() {
+    if (!window.pywebview || !window.pywebview.api) return;
+    window.pywebview.api.get_log_since(logLastIdx).then(r => {
+        document.getElementById('log-status').textContent = r.idx + ' 行';
+        if (r.lines && r.lines.length) {
+            const body = document.getElementById('log-modal-body');
+            if (!body) return;
+            // 第一次拉取时清空加载提示
+            if (logLastIdx === 0) body.innerHTML = '';
+            r.lines.forEach(line => {
+                const div = document.createElement('div');
+                div.style.padding = '2px 0';
+                div.style.borderBottom = '1px solid #f3f4f6';
+                if (line.includes('完成') || line.includes('成功')) div.style.color = 'var(--green)';
+                else if (line.includes('异常') || line.includes('失败') || line.includes('错误')) div.style.color = 'var(--red)';
+                else if (line.includes('[') && line.includes(']')) div.style.color = 'var(--text-2)';
+                div.textContent = line;
+                body.appendChild(div);
+            });
+            body.scrollTop = body.scrollHeight;
+            logLastIdx = r.idx;
+        }
+    }).catch(() => {});
+}
+
+function closeLogModal() {
+    const overlay = document.getElementById('log-modal-overlay');
+    if (overlay) overlay.remove();
+    if (logPollTimer) { clearInterval(logPollTimer); logPollTimer = null; }
+}
+
+function clearLogModal() {
+    window.pywebview.api.clear_log();
+    logLastIdx = 0;
+    const body = document.getElementById('log-modal-body');
+    if (body) body.innerHTML = '<div style="color:var(--text-3);padding:8px 0">日志已清空</div>';
+}
+
+function copyLogModal() {
+    const body = document.getElementById('log-modal-body');
+    if (!body) return;
+    const text = body.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+        myAlert('已复制日志');
+    });
+}
+</script>
+</body>
+</html>
