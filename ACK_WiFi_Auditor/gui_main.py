@@ -240,7 +240,10 @@ class Api:
                 is_high = mode.endswith("high")
 
                 if is_active:
-                    # === 主动扫描：退出监听 -> iw dev scan -> 恢复监听 ===
+                    # === 主动扫描：退出监听 -> 重载驱动 -> iw dev scan -> 恢复监听 ===
+                    # 关键坑：RT5572(rt2800usb) airmon-ng stop 后 wlan0 是半死接口，
+                    #   ip link up 报 No such device / Network is down。
+                    #   解法：rmmod+modprobe 重载驱动，得到干净的 managed wlan0，即可 iw scan。
                     try:
                         duration = max(10, min(300, int(duration)))
                     except Exception:
@@ -248,18 +251,24 @@ class Api:
                     set_state("scan", progress=f"{mode_name}：临时退出监听，主动探测...")
                     _, phy_if, _ = core.execute_remote(f"iw dev {mon} info 2>&1 | grep -o 'wlan[0-9]' | head -1", timeout=5)
                     phy_if = (phy_if or "").strip() or "wlan0"
+                    # 1) 退出监听
                     core.execute_remote(f"sudo -S airmon-ng stop {mon} 2>/dev/null", True, timeout=15)
-                    __import__('time').sleep(3)
-                    core.monitor_interface = None  # 清空，让 ensure 重新检测
-                    # 关键：停掉 NetworkManager 和 wpa_supplicant，否则 iw scan 报 Device or resource busy
-                    core.execute_remote("systemctl stop NetworkManager wpa_supplicant 2>/dev/null", True, timeout=10)
-                    __import__('time').sleep(3)
-                    core.execute_remote(f"ip link set {phy_if} up 2>/dev/null", True, timeout=10)
                     __import__('time').sleep(2)
-                    # 用 sudo 跑 iw scan（普通用户可能权限不够）
+                    core.monitor_interface = None
+                    core.execute_remote("systemctl stop NetworkManager wpa_supplicant 2>/dev/null", True, timeout=10)
+                    # 2) 重载无线驱动模块，让 managed 接口干净可用
+                    self.push_log(f"[扫描] 重载无线驱动 (rt2800usb) ...")
+                    core.execute_remote("rmmod rt2800usb 2>/dev/null; rmmod rt2800lib rt2x00usb rt2x00lib 2>/dev/null; modprobe rt2800usb 2>&1", True, timeout=30)
+                    __import__('time').sleep(4)
+                    # 3) 回读 wlan0 是否出现
+                    _, wlan_check, _ = core.execute_remote(f"iw dev {phy_if} info 2>&1 | head -1; ip -br link show {phy_if} 2>&1", timeout=8)
+                    self.push_log(f"[扫描] {phy_if} 状态: {(wlan_check or '').strip()!r}")
+                    # 4) 拉起（NO-CARRIER 不影响 scan）
+                    core.execute_remote(f"ip link set {phy_if} up 2>&1", True, timeout=10)
+                    __import__('time').sleep(2)
+                    # 5) 主动 scan
                     set_state("scan", progress=f"{mode_name}：sudo iw dev {phy_if} scan 主动探测中...")
                     _, iw_out, _ = core.execute_remote(f"sudo -S iw dev {phy_if} scan 2>&1", True, timeout=60)
-                    # 调试：把 iw scan 输出行数推到日志
                     out_lines = len((iw_out or "").splitlines())
                     self.push_log(f"[扫描] iw scan 输出 {out_lines} 行: {(iw_out or '')[:200]!r}")
                     fresh = core.parse_iw_scan(iw_out or "")
@@ -487,6 +496,8 @@ class Api:
 
                 # 再次确认信道锁定（aireplay-ng 需要在 AP 的信道上才能发）
                 core.lock_channel(channel, verify=True, retries=2)
+                # 手机热点 beacon 间歇性，锁信道后多等 3 秒让 monitor 接口稳定、尽量抓到一个 beacon 窗口
+                __import__('time').sleep(3)
 
                 # 后台启动 aireplay-ng（nohup，无限发）
                 # stdbuf -oL 强制行缓冲，否则日志文件一直是空的（输出被缓冲）
@@ -517,7 +528,7 @@ class Api:
                 set_state("deauth", progress=f"deauth 启动中 (PID {pid})，等待发出第一个反认证帧...")
                 first_frame_ok = False
                 full_log = ""
-                for _ in range(25):  # 最多等 25 秒
+                for _ in range(40):  # 最多等 40 秒（手机热点 beacon 间歇，留足窗口）
                     if stop_flags.get("deauth"):
                         break
                     __import__('time').sleep(1)
